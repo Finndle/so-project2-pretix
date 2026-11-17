@@ -1,0 +1,10 @@
+.env
+data/
+results/*.csv
+results/*.json
+*.log
+__pycache__/
+.venv/
+node_modules/
+L8*.pdf
+L8*.jpg
