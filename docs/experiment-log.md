@@ -55,6 +55,9 @@ mostly add lock waiters.
 - [x] E3 quick test: conservative PostgreSQL tuning (`shared_buffers` 1GB, `work_mem` 8MB,
   `random_page_cost` 1.1, WAL compression/checkpoint settings) gave no meaningful gain;
   defaults retained.
+- [x] Multi-hotspot experiment: 1/2/4 hot events at 20/50 concurrency, 3 reps.
+  4 hotspots reduce lock wait from 41.68 ms to 0.26 ms, but throughput stays roughly
+  27–35 orders/s; CPU becomes the ceiling (~6.8–7.0/8 cores).
 
 ### Key finding
 
@@ -75,9 +78,13 @@ doubling workers increased mean lock wait ~4.2× and did not improve throughput.
 - `docs/day2-baseline.md`
 - `docs/day2-profiling.md`
 - `docs/day2-config-e3.md`
+- `docs/day2-hotspots.md`
 - `results/baseline-matrix-20261117-151112.csv`
 - `results/baseline-summary-20261117-151112.csv`
+- `results/hotspots-20261118-163810.csv`
+- `results/hotspots-summary-20261118-163810.csv`
 - `scripts/run_baseline.ps1`
+- `scripts/run_hotspots.ps1`
 - `config/postgres-e1.sql`
 
 ### Harness note

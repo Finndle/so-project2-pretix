@@ -7,6 +7,21 @@ This repository is the working lab for the course project:
 It runs a real pretix installation locally (pretix + PostgreSQL + Redis) and exercises
 the real external-checkout order API against a single hot quota.
 
+## Report draft
+
+- [`report/report-draft.md`](report/report-draft.md) — 正文初稿
+- [`report/report-draft.pdf`](report/report-draft.pdf) — 渲染后的 PDF
+- [`report/outline.md`](report/outline.md) — 大纲与证据矩阵
+- [`report/figures/`](report/figures/) — 自动生成的图表
+
+Render the PDF with:
+
+```powershell
+python scripts/render_report.py
+```
+
+Schedule: [`docs/revised-timeline.md`](docs/revised-timeline.md).
+
 ## Quick start
 
 Requirements:
@@ -25,7 +40,8 @@ change it to `1` in `docker-compose.yml` and restart the `pretix` service. Day 1
 the worker sweep are in [`docs/day1-baseline.md`](docs/day1-baseline.md). The formal 5-repeat
 matrix is in [`docs/day2-baseline.md`](docs/day2-baseline.md); profiling is in
 [`docs/day2-profiling.md`](docs/day2-profiling.md); the PostgreSQL config A/B is in
-[`docs/day2-config-e3.md`](docs/day2-config-e3.md).
+[`docs/day2-config-e3.md`](docs/day2-config-e3.md); the single-vs-multi-hotspot experiment is
+in [`docs/day2-hotspots.md`](docs/day2-hotspots.md).
 
 Wait until `pretix` is healthy, then open:
 
@@ -65,6 +81,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run_baseline.ps1 `
 
 This restarts pretix for each worker count, warms up, and writes
 `results/baseline-matrix-*.csv` plus `results/baseline-summary-*.csv`.
+
+## Single vs multiple hotspots
+
+The lab ships four events (`hot-event` … `hot-event-4`), each with its own item and quota.
+Run:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run_hotspots.ps1 `
+  -Hotspots "1,2,4" -ConcurrencyLevels "20,50" -Orders 200 -Reps 3
+```
+
+The order smoke script also accepts a direct target mapping:
+
+```powershell
+$env:PRETIX_TARGETS = "hot-event:1,hot-event-2:2"
+python scripts/order_smoke.py
+```
 
 ## Reset between runs
 

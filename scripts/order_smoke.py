@@ -8,6 +8,9 @@ Required environment variables:
   PRETIX_EVENT          event slug
   PRETIX_ITEM_ID        item (product) numeric id
 Optional:
+  PRETIX_TARGETS           comma-separated event:item pairs, e.g.
+                           hot-event:1,hot-event-2:2
+                           (alternative to PRETIX_EVENT + PRETIX_ITEM_ID)
   PRETIX_PAYMENT_PROVIDER  default: manual
   PRETIX_QUOTA_ID           only used for reporting
   ORDERS                    default: 100
@@ -43,28 +46,44 @@ CONCURRENCY = int(os.environ.get("CONCURRENCY", "10"))
 TIMEOUT = float(os.environ.get("PRETIX_TIMEOUT", "30"))
 
 
+def parse_targets() -> list[tuple[str, str]]:
+    raw = os.environ.get("PRETIX_TARGETS", "").strip()
+    if raw:
+        targets = []
+        for part in raw.split(","):
+            event, item = part.split(":", 1)
+            targets.append((event.strip(), item.strip()))
+        return targets
+    if EVENT and ITEM_ID:
+        return [(EVENT, ITEM_ID)]
+    return []
+
+
+TARGETS = parse_targets()
+
+
 def require_env() -> None:
     missing = [
         name
         for name, value in {
             "PRETIX_TOKEN": TOKEN,
             "PRETIX_ORGANIZER": ORGANIZER,
-            "PRETIX_EVENT": EVENT,
-            "PRETIX_ITEM_ID": ITEM_ID,
         }.items()
         if not value
     ]
+    if not TARGETS:
+        missing.append("PRETIX_TARGETS or PRETIX_EVENT+PRETIX_ITEM_ID")
     if missing:
         raise SystemExit(f"Missing environment variables: {', '.join(missing)}")
 
 
-def order_url() -> str:
+def order_url(event: str) -> str:
     return (
-        f"{BASE_URL}/api/v1/organizers/{ORGANIZER}/events/{EVENT}/orders/"
+        f"{BASE_URL}/api/v1/organizers/{ORGANIZER}/events/{event}/orders/"
     )
 
 
-def make_payload(order_no: int, run_id: str) -> dict:
+def make_payload(item_id: str, order_no: int, run_id: str) -> dict:
     email = f"smoke+{run_id}-{order_no}@example.org"
     full_name = f"Smoke User {order_no}"
     payload = {
@@ -84,7 +103,7 @@ def make_payload(order_no: int, run_id: str) -> dict:
         },
         "positions": [
             {
-                "item": int(ITEM_ID),
+                "item": int(item_id),
                 "variation": None,
                 "attendee_name_parts": {"full_name": full_name},
                 "answers": [],
@@ -98,9 +117,10 @@ def make_payload(order_no: int, run_id: str) -> dict:
 
 
 def create_order(order_no: int, run_id: str) -> dict:
-    payload = json.dumps(make_payload(order_no, run_id)).encode("utf-8")
+    event, item_id = TARGETS[(order_no - 1) % len(TARGETS)]
+    payload = json.dumps(make_payload(item_id, order_no, run_id)).encode("utf-8")
     req = urllib.request.Request(
-        order_url(),
+        order_url(event),
         data=payload,
         method="POST",
         headers={
@@ -139,6 +159,8 @@ def create_order(order_no: int, run_id: str) -> dict:
 
     return {
         "order_no": order_no,
+        "event": event,
+        "item_id": int(item_id),
         "status": status,
         "latency_ms": round(elapsed_ms, 3),
         "order_code": order_code,
@@ -167,9 +189,9 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / f"{run_id}-smoke.csv"
 
-    print(f"POST {order_url()}")
+    print("targets=" + ",".join(f"{event}:{item}" for event, item in TARGETS))
     print(
-        f"orders={ORDERS} concurrency={CONCURRENCY} item={ITEM_ID} "
+        f"orders={ORDERS} concurrency={CONCURRENCY} "
         f"payment={PAYMENT_PROVIDER} quota={QUOTA_ID or '-'}"
     )
 
@@ -209,8 +231,8 @@ def main() -> int:
         "run_id": run_id,
         "base_url": BASE_URL,
         "organizer": ORGANIZER,
-        "event": EVENT,
-        "item_id": int(ITEM_ID),
+        "targets": [{"event": event, "item_id": int(item)} for event, item in TARGETS],
+        "hotspots": len(TARGETS),
         "quota_id": QUOTA_ID,
         "payment_provider": PAYMENT_PROVIDER,
         "orders": ORDERS,
