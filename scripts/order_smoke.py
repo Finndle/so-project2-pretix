@@ -2,7 +2,7 @@
 """Small pretix order-creation smoke test using only the Python standard library.
 
 Required environment variables:
-  PRETIX_BASE_URL       e.g. http://localhost:8000
+  PRETIX_BASE_URL       e.g. http://localhost:18000
   PRETIX_TOKEN          API token with event/order permissions
   PRETIX_ORGANIZER      organizer slug
   PRETIX_EVENT          event slug
@@ -34,7 +34,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
-BASE_URL = os.environ.get("PRETIX_BASE_URL", "http://localhost:8000").rstrip("/")
+BASE_URL = os.environ.get("PRETIX_BASE_URL", "http://localhost:18000").rstrip("/")
 TOKEN = os.environ.get("PRETIX_TOKEN", "")
 ORGANIZER = os.environ.get("PRETIX_ORGANIZER", "")
 EVENT = os.environ.get("PRETIX_EVENT", "")

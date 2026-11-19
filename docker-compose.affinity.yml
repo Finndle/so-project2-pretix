@@ -1,0 +1,7 @@
+services:
+  pretix:
+    cpuset: "0-3"
+  db:
+    cpuset: "4-6"
+  redis:
+    cpuset: "7"

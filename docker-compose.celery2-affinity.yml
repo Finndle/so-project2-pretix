@@ -1,0 +1,9 @@
+services:
+  pretix:
+    cpuset: "0-3"
+    volumes:
+      - ./config/supervisord-pretixtask.conf:/etc/supervisord/pretixtask.conf:ro
+  db:
+    cpuset: "4-6"
+  redis:
+    cpuset: "7"

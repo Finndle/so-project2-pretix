@@ -104,7 +104,7 @@ def main():
         "quota_id": quota.pk,
         "quota_size": quota.size,
         "token": token.token,
-        "base_url": "http://localhost:8000",
+        "base_url": "http://localhost:18000",
     }
     print("BOOTSTRAP_JSON:" + json.dumps(result, ensure_ascii=False))
 

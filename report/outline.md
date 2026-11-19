@@ -39,7 +39,7 @@
 
 ## 4. 系统与工作负载
 
-- 版本：pretix stable（2026.x）、PostgreSQL 16、Redis 7、Docker Desktop。
+- 版本：pretix **2026.9.1**、PostgreSQL 16、Redis 7、Docker Desktop。
 - 硬件：8 vCPU、12.5 GB RAM。
 - Fixture：organizer `solab`；4 个 event，每个 1 个 item + 1 个 `Hot quota`（20,000）。
 - API：`POST /api/v1/organizers/{org}/events/{event}/orders/`。

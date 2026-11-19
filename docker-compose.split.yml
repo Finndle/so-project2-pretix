@@ -1,0 +1,64 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: pretix
+      POSTGRES_USER: pretix
+      POSTGRES_PASSWORD: pretix
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pretix -d pretix"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    cpuset: "5-7"
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    cpuset: "7"
+
+  web:
+    image: pretix/standalone:stable
+    command: ["web"]
+    ports:
+      - "18000:80"
+    environment:
+      NUM_WORKERS: "4"
+      AUTOMIGRATE: "skip"
+    volumes:
+      - pretixdata:/data
+      - ./config/pretix.cfg:/etc/pretix/pretix.cfg:ro
+      - ./scripts:/scripts:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    cpuset: "0-4"
+    restart: unless-stopped
+
+  task:
+    image: pretix/standalone:stable
+    command: ["taskworker", "--concurrency=2"]
+    environment:
+      AUTOMIGRATE: "skip"
+    volumes:
+      - pretixdata:/data
+      - ./config/pretix.cfg:/etc/pretix/pretix.cfg:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    cpuset: "7"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+    external: true
+    name: so-project2_pgdata
+  pretixdata:
+    external: true
+    name: so-project2_pretixdata

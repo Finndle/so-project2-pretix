@@ -1,7 +1,9 @@
 # Pretix 热门开票场景的端到端性能优化
 ## 从配额锁到 CPU 上限
 
-> 报告初稿 · 2026-11-18  
+> 报告初稿 v0.2 · 2026-11-19  
+> 作者：<待填写> · 学号：<待填写>  
+> 课程：软件系统优化 · 2026 秋  
 > 代码与实验数据：`E:\first_year_master\system_optimize\SO-project2`
 
 ---
@@ -16,6 +18,8 @@
 2. 单热点配额下，订单事务中的 PostgreSQL advisory lock 查询平均等待 **45.7 ms**（4 workers）和 **190.9 ms**（8 workers）；每单约 **53 条 SQL**，锁查询占订单 API 数据库执行时间的约 **87%**。
 3. 保守的 PostgreSQL 配置调优（`shared_buffers`、`work_mem`、WAL/checkpoint 等）没有带来可测收益，说明瓶颈不在缓冲区或 WAL。
 4. 将流量分散到 4 个热点 event 后，锁等待降到 **0.26 ms**，但吞吐仍在 **27–35 orders/s** 区间，没有可靠线性提升；此时 pretix 与 PostgreSQL 合计占用约 **6.8–7.0 / 8 核**，CPU 成为新上限。
+5. 粗粒度 CPU 绑核（pretix 0–3、PostgreSQL 4–6、Redis 7）反而使 20 并发吞吐从 **32.95** 降到 **24.61 orders/s**，说明简单 cpuset 不是有效优化。
+6. 把 Celery 并发从 8 降到 2，20 并发吞吐从 **33.30** 升到 **39.17 orders/s**，p95 从 **624** 降到 **528 ms**；这是第二个正向优化层。
 
 结论：该负载存在“应用 worker → 单热点配额锁 → CPU”的两阶段瓶颈。加 worker 或做分区都只能解决其中一层；端到端优化必须同时测量锁、SQL、CPU 和尾延迟。
 
@@ -33,6 +37,17 @@
 - **RQ2**：单热点配额锁在端到端延迟和数据库时间中占多大比例？
 - **RQ3**：把流量分散到多个热点后，瓶颈会迁移到哪里？
 - **RQ4**：保守的数据库配置优化能否改善该负载？
+
+### 1.1 研究意义与贡献
+
+本文的贡献不是提出新的锁算法，而是给出一套可复现的真实系统实证方法：
+
+1. **真实应用**：在 pretix 的真实订单 API 上测量，而不是 synthetic CRUD 或教学 kernel。
+2. **两阶段瓶颈**：把“应用 worker 扩展”和“数据库热点锁”放在同一组实验中，量化 4→8 workers 的收益反转。
+3. **瓶颈占比**：用 `pg_stat_statements` 证明锁等待占订单 API DB 时间的约 87%，而不是凭直觉优化 SQL。
+4. **负结果**：保守 PostgreSQL 配置调优没有可测收益，说明“调参”不能替代锁分析。
+5. **瓶颈迁移**：多热点消除锁等待后，CPU 成为新上限；分区不是充分条件。
+6. **可复现**：Docker Compose、fixture、压测脚本、原始数据与图表生成脚本全部保留。
 
 ---
 
@@ -65,6 +80,19 @@ external checkout API 会检查配额、座位和优惠券，并以原子方式�
 - **配置优化**：数据库参数常被当作默认优化手段；本文给出一个负结果：在锁约束下，保守配置调优没有可测收益。
 - **与课程案例的区别**：本文不使用矩阵乘法，也不复刻 Redis 案例；pretix 是真实票务应用，优化对象是订单路径、配额锁和运行时/扩容行为。
 
+表 1 给出本文与相关方向的对照。不同系统、负载和硬件不可直接比较绝对值；这里列出的是本文可复核的量化结果及其与已有工作的关系。
+
+表 1：相关工作与本文结果对照。
+
+| 方向 | 代表工作/文档 | 关注点 | 本文的差异与结果 |
+|---|---|---|---|
+| 票务配额锁 | pretix Resource locking [1] | 用 advisory lock 保证配额/座位正确性 | 本文测量其在热门配额下的代价：锁等待 45.7 ms（4 workers）→190.9 ms（8 workers） |
+| OLTP 锁竞争 | Kleppmann [8] | 热点行、事务长度、隔离级别 | 本文的热点是 quota advisory lock；4→8 workers 吞吐不升，锁等待约 4.2× |
+| 尾延迟 | Dean & Barroso [6] | p95/p99 与尾延迟放大 | 本文报告 p95/p99，并观察到 8-worker 下单次 4 个 HTTP 409 |
+| 可扩展性 | USL/Amdahl [7] | 共享串行部分限制扩展 | 本文观察到“worker → 锁 → CPU”的两阶段瓶颈迁移 |
+| 配置优化 | PostgreSQL 文档 [5] | 缓冲区、WAL、连接等参数 | 保守调优无显著收益（27.75 vs 27.7 orders/s），说明锁约束下配置不是主要矛盾 |
+| 本文 | pretix + 真实订单 API | 端到端、多热点、可复现 | 1→4 workers 约 12.76→26.78 orders/s；多热点锁降至 0.26 ms 但 CPU 达 6.8–7.0/8 核 |
+
 ---
 
 ## 3. 系统与实验负载
@@ -74,13 +102,15 @@ external checkout API 会检查配额、座位和优惠券，并以原子方式�
 | 项 | 配置 |
 |---|---|
 | 主机 | Windows + Docker Desktop，8 vCPU，12.5 GB RAM |
-| pretix | `pretix/standalone:stable`（2026.x） |
+| pretix | `pretix/standalone:stable`（2026.9.1） |
 | 数据库 | PostgreSQL 16-alpine |
 | 缓存/队列 | Redis 7-alpine，Celery |
 | Web | Nginx + Gunicorn（worker 数可配） |
 | 订单路径 | `POST /api/v1/organizers/solab/events/{event}/orders/` |
 | 支付 | `manual`，零价格 item；不接真实支付 |
 | 邮件 | `send_mail=false` |
+
+完整环境、镜像版本、端口和脚本前置条件见 `docs/environment.md`。
 
 ### 3.2 Fixture 与负载
 
@@ -109,8 +139,6 @@ external checkout API 会检查配额、座位和优惠券，并以原子方式�
 所有实验使用独立的 synthetic email，不发送邮件，不接真实支付。每次运行保存原始 CSV 和 meta JSON，便于复核。
 
 ---
-
-<div style="page-break-before: always;"></div>
 
 ## 4. 方法
 
@@ -141,7 +169,7 @@ external checkout API 会检查配额、座位和优惠券，并以原子方式�
 
 ### 5.1 Worker 扩展：4 是拐点
 
-表 1 是 5 次重复的中位数（每次 200 单）。
+表 2 是 5 次重复的中位数（每次 200 单）。
 
 | Workers | 并发 | 成功率 | p95 (ms) | 吞吐 (orders/s) | 吞吐范围 |
 |---:|---:|---:|---:|---:|---:|
@@ -170,7 +198,7 @@ external checkout API 会检查配额、座位和优惠券，并以原子方式�
 
 以下为**单次 profiling 运行**（每次 200 单、20 并发、单热点），不是 5 次重复的中位数；`pg_stat_statements` 在每次运行前重置。
 
-表 2：4 vs 8 workers 的锁等待与吞吐。
+表 3：4 vs 8 workers 的锁等待与吞吐。
 
 | Workers | 吞吐 | p95 (ms) | 锁查询 mean (ms) | 锁查询总时间 (ms) |
 |---:|---:|---:|---:|---:|
@@ -220,7 +248,7 @@ worker 翻倍后，平均锁等待约 **4.2 倍**，吞吐反而略降。这与 
 
 ### 5.4 单热点 vs 多热点：锁消失，CPU 到顶
 
-表 3 是 3 次重复的中位数（每次 200 单，4 workers）。
+表 5 是 3 次重复的中位数（每次 200 单，4 workers）。
 
 | 热点数 | 并发 | 成功率 | p95 (ms) | 吞吐 (orders/s) |
 |---:|---:|---:|---:|---:|
@@ -256,9 +284,71 @@ worker 翻倍后，平均锁等待约 **4.2 倍**，吞吐反而略降。这与 
 
 4 热点 + 8 workers 的一次运行反而降到 **30.6 orders/s，p95 2,581 ms**。锁已经不是问题，但 CPU 和 worker 竞争成为新上限。
 
----
+### 5.5 CPU 绑核：负结果
 
-<div style="page-break-before: always;"></div>
+尝试把 pretix 绑到 CPU 0–3、PostgreSQL 绑到 4–6、Redis 绑到 7，4 workers，200 单/次，
+5 次重复：
+
+表 6：CPU 绑核与不绑核的对比。
+
+| 配置 | 并发 | 成功率 | p95 (ms) | 吞吐 (orders/s) | 范围 |
+|---|---:|---:|---:|---:|---:|
+| unpinned | 20 | 1000/1000 | **616.5** | **32.95** | 32.06–33.74 |
+| pinned | 20 | 1000/1000 | 891.2 | 24.61 | 23.23–24.95 |
+| unpinned | 50 | 1000/1000 | **1,823.6** | **28.02** | 27.65–28.73 |
+| pinned | 50 | 1000/1000 | 2,095.6 | 24.26 | 18.93–24.57 |
+
+绑核后吞吐下降约 25%，p95 变差。原因是 pretix 容器里还有 8 个 Celery 子进程，和 4 个
+Gunicorn worker 一起被限制在 4 个核；PostgreSQL 又被限制在 3 个核，余量很小。未绑核时
+Linux 调度器反而能在 8 个核之间动态分配。因此粗粒度 cpuset 绑核不是这个负载的有效优化，
+最终仍使用 unpinned。
+
+进一步把 web/taskworker 拆成两个容器并分别绑核（web 0–3、db 4–6、task 7），一次
+200 单/20 并发只有 37.5 orders/s、p95 541 ms，仍低于 unpinned Celery=2 的 39.17 orders/s、
+528 ms；改成 web 0–4、db 5–7 后更差（33.4 orders/s）。所以进程级 CPU 隔离也没有带来
+正向收益，细节见 `docs/day2-split.md`。
+
+### 5.6 Celery 并发：第二个正向优化
+
+Celery 默认 8 个子进程，会和 Gunicorn/PostgreSQL 抢 CPU。把 Celery 并发从 8 降到 2，
+保持 4 Gunicorn workers、unpinned，200 单/次，5 次重复：
+
+表 7：Celery 并发 8 vs 2。
+
+| Celery 并发 | 并发 | 成功率 | p95 (ms) | 吞吐 (orders/s) | 范围 |
+|---:|---:|---:|---:|---:|---:|
+| 8 | 20 | 1000/1000 | 624.3 | 33.30 | 27.97–33.56 |
+| **2** | 20 | 1000/1000 | **528.3** | **39.17** | 33.67–39.84 |
+| 8 | 50 | 1000/1000 | 1,794.3 | 28.13 | 27.87–28.35 |
+| **2** | 50 | 1000/1000 | **1,630.1** | **30.81** | 29.84–34.32 |
+
+提升：20 并发 **+17.6%** 吞吐、p95 **-15.4%**；50 并发 **+9.5%** 吞吐、p95 **-9.2%**。
+两种配置都 100% 成功。一次 Celery=2 / 50 并发运行结束后，Celery 队列长度为 0，说明
+在该负载下后台任务没有明显积压。
+
+这构成第二个正向优化层：
+
+1. Gunicorn worker 数（请求运行时）；
+2. Celery 并发（后台任务/CPU 预算）。
+
+代价是 webhook、通知、PDF 等后台任务可能排队更久；生产环境需要同时监控 Celery 队列
+长度和任务延迟。
+
+### 5.7 最终配置验证
+
+最终配置为 **4 Gunicorn + Celery 2 + unpinned + PostgreSQL 默认**。
+
+- 一键复现：`reproduce.ps1 -Mode best` 输出 `REPRO_PASS`，200/200 成功，DB 订单 200，
+  剩余 quota 19,800；
+- 5 次重复：20 并发 39.17 orders/s、p95 528.3ms；50 并发 30.81 orders/s、p95 1,630.1ms；
+- 售罄验证：创建 230 单后把 quota 设为 230，再尝试 10 单，10/10 返回 HTTP 400；
+  订单数保持 230，quota `(0,0)`，无超卖；
+- 最终 4-worker + Celery=2 的 5 次重复中 **409 = 0**；
+- 若业务 SLO 严格要求 p95 ≤ 500ms，20 并发的 528ms 只是接近；50 并发仍有明显差距。
+
+细节见 `docs/final-validation.md`。
+
+---
 
 ## 6. 讨论
 
@@ -292,6 +382,12 @@ worker 翻倍后，平均锁等待约 **4.2 倍**，吞吐反而略降。这与 
 3. **配置优化**：
     - 在锁或 CPU 瓶颈下，配置调优的收益有限；
     - 不要用关闭 `fsync`/`synchronous_commit` 换取短期吞吐。
+4. **CPU 绑核**：
+    - 不要在没有测量 Celery/后台进程的情况下直接按“app/DB 各一半”绑核；
+    - 本次粗粒度 cpuset 反而降低吞吐，说明共享容器内的进程结构比核数更重要。
+5. **后台任务并发**：
+    - Celery 并发要和 Gunicorn/DB 的 CPU 预算一起配置；
+    - 降低 Celery 并发可提升订单路径，但必须监控队列长度和任务延迟。
 
 ### 6.3 与相关工作的关系
 
@@ -304,6 +400,11 @@ worker 翻倍后，平均锁等待约 **4.2 倍**，吞吐反而略降。这与 
 
 这补充了通用的尾延迟/可扩展性研究：真实系统的瓶颈往往是多层耦合的，而不是单一资源。
 
+代码层候选（日志移出订单事务、批量 position、合并锁 SQL、以及“重复 order_placed”假设）
+在 `docs/code-patch-evaluation.md` 中做了逐项评估：实测 API 路径只发送一次
+`order_placed`，不存在“重复发送”；其余候选不是语义风险高，就是对单 position 负载收益
+接近零。因此本文不把代码 patch 作为主线，而是把“缩短锁内工作”留作 future work。
+
 ---
 
 ## 7. 有效性威胁
@@ -312,7 +413,7 @@ worker 翻倍后，平均锁等待约 **4.2 倍**，吞吐反而略降。这与 
 2. **单机环境**：8 vCPU 单机，无法验证多机/多 DB；多热点后 CPU 饱和，结论受硬件上限影响。
 3. **支付简化**：零价格 + `manual`，未接真实支付网关；订单创建、配额锁、DB 写入仍然真实。
 4. **短运行**：每次 200 单、5 次/3 次重复，未做长时间稳态；冷/热缓存会影响绝对值。
-5. **版本**：pretix stable 2026.x；不同版本锁实现可能变化。
+5. **版本**：pretix **2026.9.1**；不同版本锁实现可能变化。
 6. **测量开销**：`pg_stat_statements` 和 Docker 采样有少量开销；绝对值偏保守。
 
 ---
@@ -361,15 +462,20 @@ python scripts/make_figures.py
 
 ### 8.5 数据与图表来源
 
+表 8：报告表/图与数据源对照。
+
 | 表/图 | 数据源 |
 |---|---|
-| 表 1、图 2 | `results/baseline-summary-20261117-151112.csv`；逐次运行 `baseline-matrix-20261117-151112.csv` |
-| 表 2、图 3 | `docs/day2-profiling.md`；`results/` 下 2026-11-17 的 profiling 运行 |
+| 表 2、图 2 | `results/baseline-summary-20261117-151112.csv`；逐次运行 `baseline-matrix-20261117-151112.csv` |
+| 表 3、图 3 | `docs/day2-profiling.md`；`results/` 下 2026-11-17 的 profiling 运行 |
 | 图 4 | `docs/pg-stat-statements-top.csv`；`pg_stat_statements` 聚合 |
-| 表 3、图 6 | `results/hotspots-summary-20261118-163810.csv` |
+| 表 5、图 6 | `results/hotspots-summary-20261118-163810.csv` |
 | 图 7 | `docs/day2-hotspots.md`；1/4 热点 profiling 运行 |
 | 图 8 | `docker stats` 采样，见 `docs/day2-hotspots.md` |
 | 图 5、表 4 | `docs/day2-config-e3.md`；默认/调优各 3–4 次运行 |
+| 表 6 | `results/affinity-summary-20261119-125910.csv`；`docs/day2-affinity.md` |
+| 表 7 | `results/celery8-summary-20261119-131059.csv`、`results/celery2-summary-20261119-130849.csv`；`docs/day2-celery.md` |
+| 5.7 验证 | `docs/final-validation.md`；`results/20261119T053920Z-209fa0-smoke.csv` |
 
 报告中的数字均由上述 CSV/Markdown 记录汇总得到；图表由 `scripts/make_figures.py` 生成。
 
@@ -383,6 +489,8 @@ python scripts/make_figures.py
 - 单热点配额锁是第二层瓶颈，8 workers 只会增加锁等待和 409 风险；
 - 每单约 53 条 SQL，锁查询占订单 API DB 时间的约 87%；
 - 保守 PostgreSQL 配置调优没有可测收益；
+- 粗粒度 CPU 绑核反而降低吞吐；
+- Celery 并发从 8 降到 2 带来第二个正向提升（20 并发 +17.6%，p95 -15.4%）；
 - 多热点可以消除锁等待，但 CPU 随即成为上限，吞吐不会线性增长。
 
 因此，真实系统的优化不能停留在“加 worker”或“调参数”，而需要沿着请求路径逐层测量，识别当前阶段的串行/饱和资源，再决定是缩短临界区、分区、扩容还是限流。

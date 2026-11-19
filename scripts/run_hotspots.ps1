@@ -27,7 +27,7 @@ function Wait-Pretix {
     $deadline = (Get-Date).AddSeconds($TimeoutSec)
     while ((Get-Date) -lt $deadline) {
         try {
-            $r = Invoke-WebRequest -Uri "http://localhost:8000/control/login" -UseBasicParsing -TimeoutSec 3
+            $r = Invoke-WebRequest -Uri "http://localhost:18000/control/login" -UseBasicParsing -TimeoutSec 3
             if ($r.StatusCode -eq 200) { return }
         } catch { }
         Start-Sleep -Seconds 2

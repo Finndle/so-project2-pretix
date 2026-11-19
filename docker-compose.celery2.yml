@@ -1,0 +1,4 @@
+services:
+  pretix:
+    volumes:
+      - ./config/supervisord-pretixtask.conf:/etc/supervisord/pretixtask.conf:ro

@@ -8,7 +8,7 @@ Date: 2026-11-17 (Asia/Shanghai)
 |---|---|
 | Host | Windows, Docker Desktop 29.9.3 |
 | CPU / RAM | 8 vCPU / 12.5 GB |
-| pretix | `pretix/standalone:stable` (2026.x, pulled 2026-11-17) |
+| pretix | `pretix/standalone:stable`（2026.9.1，pulled 2026-11-17） |
 | Database | PostgreSQL 16-alpine |
 | Redis | 7-alpine |
 | pretix workers | `NUM_WORKERS=1` |

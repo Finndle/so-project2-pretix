@@ -5,7 +5,7 @@
 ### Done
 
 - [x] Docker Desktop started; pretix + PostgreSQL 16 + Redis 7 running.
-- [x] pretix control panel reachable at <http://localhost:8000/control/>.
+- [x] pretix control panel reachable at <http://localhost:18000/control/>.
 - [x] Lab fixture created: organizer `solab`, event `hot-event`, item `1`, quota `Hot quota` (size 1000), team API token.
 - [x] First order via real external-checkout API: HTTP 201, quota 1000 -> 999.
 - [x] 100 orders at concurrency 10: 100/100 success, p95 737 ms, 13.7 orders/s.
@@ -86,6 +86,37 @@ doubling workers increased mean lock wait ~4.2× and did not improve throughput.
 - `scripts/run_baseline.ps1`
 - `scripts/run_hotspots.ps1`
 - `config/postgres-e1.sql`
+- `docs/code-patch-evaluation.md`
+
+## 2026-11-19 — CPU affinity experiment
+
+- [x] Added `docker-compose.affinity.yml`: pretix 0–3, PostgreSQL 4–6, Redis 7.
+- [x] Ran 5 reps × 20/50 concurrency × 200 orders, pinned vs unpinned.
+- [x] Pinned 20: 24.61 orders/s, p95 891 ms; unpinned 20: 32.95 orders/s, p95 617 ms.
+- [x] Conclusion: coarse cpuset hurts (~25% lower throughput); unpinned retained.
+
+## 2026-11-19 — Celery concurrency experiment
+
+- [x] Added `docker-compose.celery2.yml` + supervisor override with `--concurrency=2`.
+- [x] Ran 5 reps × 20/50 concurrency × 200 orders, Celery 8 vs 2.
+- [x] Celery 2: 20 concurrency 39.17 orders/s (vs 33.30), p95 528 ms (vs 624).
+- [x] Celery 2: 50 concurrency 30.81 orders/s (vs 28.13), p95 1,630 ms (vs 1,794).
+- [x] Queue depth after a Celery=2 run: 0; no obvious backlog at this load.
+- [x] Conclusion: second positive layer; keep Celery=2 for the lab, with queue monitoring caveat.
+
+## 2026-11-19 — split web/taskworker + CPU isolation
+
+- [x] Split `web` and `taskworker` into separate containers with `docker-compose.split.yml`.
+- [x] Layout A: web 0–3, db 4–6, task 7, redis 7 → 37.5 orders/s, p95 541 ms (one run).
+- [x] Layout B: web 0–4, db 5–7, task 7 → 33.4 orders/s, p95 638 ms (one run).
+- [x] Both below unpinned Celery=2 (39.17 orders/s, p95 528 ms); hardware isolation remains a negative result.
+
+## 2026-11-19 — code patch evaluation
+
+- [x] 用 DRF `APIClient` 通过真实 API 创建订单，同时 monkeypatch `order_placed.send` 计数。
+- [x] 结果：`STATUS 201`，`SEND_CALLS 1`；不存在“重复发送”。
+- [x] 结论：不做代码 patch；保留 worker/锁/CPU 主线，缩短锁内工作作为 future work。
+
 
 ### Harness note
 

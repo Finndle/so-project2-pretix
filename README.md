@@ -9,7 +9,7 @@ the real external-checkout order API against a single hot quota.
 
 ## Report draft
 
-- [`report/report-draft.md`](report/report-draft.md) — 正文初稿
+- [`report/report-draft.md`](report/report-draft.md) — 正文 v0.2
 - [`report/report-draft.pdf`](report/report-draft.pdf) — 渲染后的 PDF
 - [`report/outline.md`](report/outline.md) — 大纲与证据矩阵
 - [`report/figures/`](report/figures/) — 自动生成的图表
@@ -20,14 +20,22 @@ Render the PDF with:
 python scripts/render_report.py
 ```
 
-Schedule: [`docs/revised-timeline.md`](docs/revised-timeline.md).
+Schedule: [`docs/revised-timeline.md`](docs/revised-timeline.md).  
+Reproduction: [`docs/reproduction.md`](docs/reproduction.md).  
+Environment: [`docs/environment.md`](docs/environment.md).  
+Final validation: [`docs/final-validation.md`](docs/final-validation.md).  
+Scope freeze: [`docs/scope-freeze.md`](docs/scope-freeze.md).  
+Code-patch evaluation: [`docs/code-patch-evaluation.md`](docs/code-patch-evaluation.md).  
+Best known config: [`docs/best-config.md`](docs/best-config.md).  
+Submission checklist: [`docs/submission-checklist.md`](docs/submission-checklist.md).  
+Requirements audit: [`docs/requirements-audit.md`](docs/requirements-audit.md).
 
 ## Quick start
 
 Requirements:
 
 - Docker Desktop with Linux containers
-- ~2 GB free disk for images, ~2 GB RAM for the stack
+- ~4 GB free disk for images, ~2 GB RAM for the stack
 - PowerShell (Windows) or bash (WSL/Linux)
 
 ```powershell
@@ -35,17 +43,24 @@ docker compose up -d
 docker compose ps
 ```
 
-The stack ships with `NUM_WORKERS=4` (the best-so-far E1 setting). For the B0 baseline,
-change it to `1` in `docker-compose.yml` and restart the `pretix` service. Day 1 results and
-the worker sweep are in [`docs/day1-baseline.md`](docs/day1-baseline.md). The formal 5-repeat
-matrix is in [`docs/day2-baseline.md`](docs/day2-baseline.md); profiling is in
-[`docs/day2-profiling.md`](docs/day2-profiling.md); the PostgreSQL config A/B is in
-[`docs/day2-config-e3.md`](docs/day2-config-e3.md); the single-vs-multi-hotspot experiment is
-in [`docs/day2-hotspots.md`](docs/day2-hotspots.md).
+The lab uses host port **18000** (`http://localhost:18000/control/`); port 8000 is in a
+Windows excluded port range on this machine. The stack ships with `PRETIX_WORKERS=4`. For the
+B0 baseline, set `$env:PRETIX_WORKERS="1"` before `docker compose up -d`.
+
+Result notes:
+
+- [`docs/day1-baseline.md`](docs/day1-baseline.md) — first baseline smoke
+- [`docs/day2-baseline.md`](docs/day2-baseline.md) — formal 5-repeat worker matrix
+- [`docs/day2-profiling.md`](docs/day2-profiling.md) — SQL/lock profiling
+- [`docs/day2-config-e3.md`](docs/day2-config-e3.md) — PostgreSQL config A/B
+- [`docs/day2-hotspots.md`](docs/day2-hotspots.md) — single vs multi hotspot + CPU
+- [`docs/day2-affinity.md`](docs/day2-affinity.md) — CPU cpuset affinity (negative result)
+- [`docs/day2-split.md`](docs/day2-split.md) — split web/taskworker + cpuset (negative result)
+- [`docs/day2-celery.md`](docs/day2-celery.md) — Celery concurrency 8 → 2 (positive result)
 
 Wait until `pretix` is healthy, then open:
 
-- Control panel: <http://localhost:8000/control/>
+- Control panel: <http://localhost:18000/control/>
 - Default login (standalone image): `admin@localhost` / `admin`
 
 Create the lab fixture (organizer, event, item, quota, team token):

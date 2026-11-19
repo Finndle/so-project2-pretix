@@ -1,5 +1,6 @@
 .env
 data/
+dist/
 results/*.csv
 results/*.json
 *.log

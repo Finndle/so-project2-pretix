@@ -21,7 +21,7 @@ services:
     image: pretix/standalone:stable
     command: ["all"]
     ports:
-      - "8000:80"
+      - "${PRETIX_PORT:-18000}:80"
     environment:
       NUM_WORKERS: "${PRETIX_WORKERS:-4}"
       AUTOMIGRATE: "on"
