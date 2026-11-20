@@ -1,7 +1,7 @@
 # Pretix 热门开票场景的端到端性能优化
 ## 从配额锁到 CPU 上限
 
-> 报告初稿 v0.2 · 2026-11-19  
+> 报告初稿 v0.4 · 2026-11-20  
 > 作者：<待填写> · 学号：<待填写>  
 > 课程：软件系统优化 · 2026 秋  
 > 代码与实验数据：`E:\first_year_master\system_optimize\SO-project2`
@@ -19,7 +19,8 @@
 3. 保守的 PostgreSQL 配置调优（`shared_buffers`、`work_mem`、WAL/checkpoint 等）没有带来可测收益，说明瓶颈不在缓冲区或 WAL。
 4. 将流量分散到 4 个热点 event 后，锁等待降到 **0.26 ms**，但吞吐仍在 **27–35 orders/s** 区间，没有可靠线性提升；此时 pretix 与 PostgreSQL 合计占用约 **6.8–7.0 / 8 核**，CPU 成为新上限。
 5. 粗粒度 CPU 绑核（pretix 0–3、PostgreSQL 4–6、Redis 7）反而使 20 并发吞吐从 **32.95** 降到 **24.61 orders/s**，说明简单 cpuset 不是有效优化。
-6. 把 Celery 并发从 8 降到 2，20 并发吞吐从 **33.30** 升到 **39.17 orders/s**，p95 从 **624** 降到 **528 ms**；这是第二个正向优化层。
+6. 把 Celery 并发从 8 降到 2，5 次 A/B 中 20 并发吞吐从 **33.30** 升到 **39.17 orders/s**，p95 从 **624** 降到 **528 ms**；这是第二个正向优化层。
+7. 用 10 次重复复核最终配置：相对 B0，20 并发 **13.38 → 31.40 orders/s（2.35×）**，p95 **1,506 → 658 ms**；50 并发 **13.00 → 29.66 orders/s（2.28×）**，p95 **3,867 → 1,665 ms**。
 
 结论：该负载存在“应用 worker → 单热点配额锁 → CPU”的两阶段瓶颈。加 worker 或做分区都只能解决其中一层；端到端优化必须同时测量锁、SQL、CPU 和尾延迟。
 
@@ -326,6 +327,9 @@ Celery 默认 8 个子进程，会和 Gunicorn/PostgreSQL 抢 CPU。把 Celery �
 两种配置都 100% 成功。一次 Celery=2 / 50 并发运行结束后，Celery 队列长度为 0，说明
 在该负载下后台任务没有明显积压。
 
+注：这是 5 次 A/B 的方向性结果；其中 39.17 偏乐观。10 次重复的最终配置为 31.40 /
+29.66 orders/s，见 5.7。最终报告主表采用 10 次中位数。
+
 这构成第二个正向优化层：
 
 1. Gunicorn worker 数（请求运行时）；
@@ -340,13 +344,22 @@ Celery 默认 8 个子进程，会和 Gunicorn/PostgreSQL 抢 CPU。把 Celery �
 
 - 一键复现：`reproduce.ps1 -Mode best` 输出 `REPRO_PASS`，200/200 成功，DB 订单 200，
   剩余 quota 19,800；
-- 5 次重复：20 并发 39.17 orders/s、p95 528.3ms；50 并发 30.81 orders/s、p95 1,630.1ms；
+- **10 次重复**：20 并发 **31.40 orders/s**（95% CI 30.36–33.71）、p95 **658.0ms**
+  （615.6–682.9）；50 并发 **29.66 orders/s**（29.31–30.10）、p95 **1,665.0ms**
+  （1,647.9–1,684.0）；
+- 相对 B0：20 并发 13.38 → 31.40（**2.35×**），p95 1,506 → 658ms（**-56.3%**）；
+  50 并发 13.00 → 29.66（**2.28×**），p95 3,867 → 1,665ms（**-56.9%**）；
 - 售罄验证：创建 230 单后把 quota 设为 230，再尝试 10 单，10/10 返回 HTTP 400；
   订单数保持 230，quota `(0,0)`，无超卖；
-- 最终 4-worker + Celery=2 的 5 次重复中 **409 = 0**；
-- 若业务 SLO 严格要求 p95 ≤ 500ms，20 并发的 528ms 只是接近；50 并发仍有明显差距。
+- 最终 4-worker + Celery=2 的 10 次重复中 **409 = 0**；
+- **100 并发容量点**：5 次重复，33.66 orders/s、p95 2,973.5ms、1000/1000 成功、无 409；
+  相比 50 并发吞吐只到 33.66，p95 从 1,665 升到 2,973ms，说明系统在 30–34 orders/s
+  附近饱和；
+- **CPU 成本**：一次 200 单/50 并发采样为 **145.3 CPU-seconds / 1k orders**
+  （应用 86.6、数据库 56.3、Redis 2.4）；
+- 若业务 SLO 严格要求 p95 ≤ 500ms，20 并发的 658ms 仍未达标；50 并发仍有明显差距。
 
-细节见 `docs/final-validation.md`。
+细节见 `docs/final-validation.md` 和 `docs/p1-results.md`。
 
 ---
 
@@ -475,7 +488,7 @@ python scripts/make_figures.py
 | 图 5、表 4 | `docs/day2-config-e3.md`；默认/调优各 3–4 次运行 |
 | 表 6 | `results/affinity-summary-20261119-125910.csv`；`docs/day2-affinity.md` |
 | 表 7 | `results/celery8-summary-20261119-131059.csv`、`results/celery2-summary-20261119-130849.csv`；`docs/day2-celery.md` |
-| 5.7 验证 | `docs/final-validation.md`；`results/20261119T053920Z-209fa0-smoke.csv` |
+| 5.7 验证 | `docs/final-validation.md`、`docs/p1-results.md`、`docs/cost.md`、`results/p1-10reps-stats.json`、`results/p1-100-summary-20261120-234237.csv`、`results/p1-cpu-cost.csv`；售罄 `results/20261119T053920Z-209fa0-smoke.csv` |
 
 报告中的数字均由上述 CSV/Markdown 记录汇总得到；图表由 `scripts/make_figures.py` 生成。
 
@@ -490,7 +503,7 @@ python scripts/make_figures.py
 - 每单约 53 条 SQL，锁查询占订单 API DB 时间的约 87%；
 - 保守 PostgreSQL 配置调优没有可测收益；
 - 粗粒度 CPU 绑核反而降低吞吐；
-- Celery 并发从 8 降到 2 带来第二个正向提升（20 并发 +17.6%，p95 -15.4%）；
+- Celery 并发从 8 降到 2 带来第二个正向提升（5 次 A/B 20 并发 +17.6%，p95 -15.4%；10 次最终配置相对 B0 为 2.35×）；
 - 多热点可以消除锁等待，但 CPU 随即成为上限，吞吐不会线性增长。
 
 因此，真实系统的优化不能停留在“加 worker”或“调参数”，而需要沿着请求路径逐层测量，识别当前阶段的串行/饱和资源，再决定是缩短临界区、分区、扩容还是限流。

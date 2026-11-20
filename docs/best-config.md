@@ -20,9 +20,10 @@ docker compose -f docker-compose.yml -f docker-compose.celery2.yml up -d
 
 ## 主要数字
 
-- Gunicorn 1 → 4：约 12.76 → 26.78 orders/s；
-- Celery 8 → 2（20 并发）：33.30 → 39.17 orders/s，p95 624 → 528 ms；
-- Celery 8 → 2（50 并发）：28.13 → 30.81 orders/s，p95 1,794 → 1,630 ms；
+- Gunicorn 1 → 4：约 12.76 → 26.78 orders/s（5 reps）；
+- Celery 8 → 2（5 次 A/B，20 并发）：33.30 → 39.17 orders/s，p95 624 → 528 ms；
+- **10 次重复最终配置**：20 并发 31.40 orders/s、p95 658 ms；50 并发 29.66 orders/s、p95 1,665 ms；
+- 相对 B0（10 reps）：20 并发 2.35×、p95 -56.3%；50 并发 2.28×、p95 -56.9%；
 - 粗粒度 CPU 绑核：24.61 orders/s，差于 unpinned 32.95；
 - PostgreSQL 配置调优：27.75 vs 27.7 orders/s，无收益。
 

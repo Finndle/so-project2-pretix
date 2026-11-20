@@ -34,7 +34,7 @@ hr { border: 0; border-top: 1px solid #dddddd; margin: 12pt 0; }
 <h1 id="pretix">Pretix 热门开票场景的端到端性能优化</h1>
 <h2 id="cpu">从配额锁到 CPU 上限</h2>
 <blockquote>
-<p>报告初稿 v0.2 · 2026-11-19<br>
+<p>报告初稿 v0.4 · 2026-11-20<br>
 作者：&lt;待填写&gt; · 学号：&lt;待填写&gt;<br>
 课程：软件系统优化 · 2026 秋<br>
 代码与实验数据：<code>E:\first_year_master\system_optimize\SO-project2</code></p>
@@ -49,7 +49,8 @@ hr { border: 0; border-top: 1px solid #dddddd; margin: 12pt 0; }
 <li>保守的 PostgreSQL 配置调优（<code>shared_buffers</code>、<code>work_mem</code>、WAL/checkpoint 等）没有带来可测收益，说明瓶颈不在缓冲区或 WAL。</li>
 <li>将流量分散到 4 个热点 event 后，锁等待降到 <strong>0.26 ms</strong>，但吞吐仍在 <strong>27–35 orders/s</strong> 区间，没有可靠线性提升；此时 pretix 与 PostgreSQL 合计占用约 <strong>6.8–7.0 / 8 核</strong>，CPU 成为新上限。</li>
 <li>粗粒度 CPU 绑核（pretix 0–3、PostgreSQL 4–6、Redis 7）反而使 20 并发吞吐从 <strong>32.95</strong> 降到 <strong>24.61 orders/s</strong>，说明简单 cpuset 不是有效优化。</li>
-<li>把 Celery 并发从 8 降到 2，20 并发吞吐从 <strong>33.30</strong> 升到 <strong>39.17 orders/s</strong>，p95 从 <strong>624</strong> 降到 <strong>528 ms</strong>；这是第二个正向优化层。</li>
+<li>把 Celery 并发从 8 降到 2，5 次 A/B 中 20 并发吞吐从 <strong>33.30</strong> 升到 <strong>39.17 orders/s</strong>，p95 从 <strong>624</strong> 降到 <strong>528 ms</strong>；这是第二个正向优化层。</li>
+<li>用 10 次重复复核最终配置：相对 B0，20 并发 <strong>13.38 → 31.40 orders/s（2.35×）</strong>，p95 <strong>1,506 → 658 ms</strong>；50 并发 <strong>13.00 → 29.66 orders/s（2.28×）</strong>，p95 <strong>3,867 → 1,665 ms</strong>。</li>
 </ol>
 <p>结论：该负载存在“应用 worker → 单热点配额锁 → CPU”的两阶段瓶颈。加 worker 或做分区都只能解决其中一层；端到端优化必须同时测量锁、SQL、CPU 和尾延迟。</p>
 <hr>
@@ -613,6 +614,8 @@ Linux 调度器反而能在 8 个核之间动态分配。因此粗粒度 cpuset 
 <p>提升：20 并发 <strong>+17.6%</strong> 吞吐、p95 <strong>-15.4%</strong>；50 并发 <strong>+9.5%</strong> 吞吐、p95 <strong>-9.2%</strong>。
 两种配置都 100% 成功。一次 Celery=2 / 50 并发运行结束后，Celery 队列长度为 0，说明
 在该负载下后台任务没有明显积压。</p>
+<p>注：这是 5 次 A/B 的方向性结果；其中 39.17 偏乐观。10 次重复的最终配置为 31.40 /
+29.66 orders/s，见 5.7。最终报告主表采用 10 次中位数。</p>
 <p>这构成第二个正向优化层：</p>
 <ol>
 <li>Gunicorn worker 数（请求运行时）；</li>
@@ -625,13 +628,22 @@ Linux 调度器反而能在 8 个核之间动态分配。因此粗粒度 cpuset 
 <ul>
 <li>一键复现：<code>reproduce.ps1 -Mode best</code> 输出 <code>REPRO_PASS</code>，200/200 成功，DB 订单 200，
   剩余 quota 19,800；</li>
-<li>5 次重复：20 并发 39.17 orders/s、p95 528.3ms；50 并发 30.81 orders/s、p95 1,630.1ms；</li>
+<li><strong>10 次重复</strong>：20 并发 <strong>31.40 orders/s</strong>（95% CI 30.36–33.71）、p95 <strong>658.0ms</strong>
+  （615.6–682.9）；50 并发 <strong>29.66 orders/s</strong>（29.31–30.10）、p95 <strong>1,665.0ms</strong>
+  （1,647.9–1,684.0）；</li>
+<li>相对 B0：20 并发 13.38 → 31.40（<strong>2.35×</strong>），p95 1,506 → 658ms（<strong>-56.3%</strong>）；
+  50 并发 13.00 → 29.66（<strong>2.28×</strong>），p95 3,867 → 1,665ms（<strong>-56.9%</strong>）；</li>
 <li>售罄验证：创建 230 单后把 quota 设为 230，再尝试 10 单，10/10 返回 HTTP 400；
   订单数保持 230，quota <code>(0,0)</code>，无超卖；</li>
-<li>最终 4-worker + Celery=2 的 5 次重复中 <strong>409 = 0</strong>；</li>
-<li>若业务 SLO 严格要求 p95 ≤ 500ms，20 并发的 528ms 只是接近；50 并发仍有明显差距。</li>
+<li>最终 4-worker + Celery=2 的 10 次重复中 <strong>409 = 0</strong>；</li>
+<li><strong>100 并发容量点</strong>：5 次重复，33.66 orders/s、p95 2,973.5ms、1000/1000 成功、无 409；
+  相比 50 并发吞吐只到 33.66，p95 从 1,665 升到 2,973ms，说明系统在 30–34 orders/s
+  附近饱和；</li>
+<li><strong>CPU 成本</strong>：一次 200 单/50 并发采样为 <strong>145.3 CPU-seconds / 1k orders</strong>
+  （应用 86.6、数据库 56.3、Redis 2.4）；</li>
+<li>若业务 SLO 严格要求 p95 ≤ 500ms，20 并发的 658ms 仍未达标；50 并发仍有明显差距。</li>
 </ul>
-<p>细节见 <code>docs/final-validation.md</code>。</p>
+<p>细节见 <code>docs/final-validation.md</code> 和 <code>docs/p1-results.md</code>。</p>
 <hr>
 <h2 id="6">6. 讨论</h2>
 <h3 id="61">6.1 两阶段瓶颈</h3>
@@ -774,7 +786,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run_hotspots.ps1 `
 </tr>
 <tr>
 <td>5.7 验证</td>
-<td><code>docs/final-validation.md</code>；<code>results/20261119T053920Z-209fa0-smoke.csv</code></td>
+<td><code>docs/final-validation.md</code>、<code>docs/p1-results.md</code>、<code>docs/cost.md</code>、<code>results/p1-10reps-stats.json</code>、<code>results/p1-100-summary-20261120-234237.csv</code>、<code>results/p1-cpu-cost.csv</code>；售罄 <code>results/20261119T053920Z-209fa0-smoke.csv</code></td>
 </tr>
 </tbody>
 </table>
@@ -788,7 +800,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run_hotspots.ps1 `
 <li>每单约 53 条 SQL，锁查询占订单 API DB 时间的约 87%；</li>
 <li>保守 PostgreSQL 配置调优没有可测收益；</li>
 <li>粗粒度 CPU 绑核反而降低吞吐；</li>
-<li>Celery 并发从 8 降到 2 带来第二个正向提升（20 并发 +17.6%，p95 -15.4%）；</li>
+<li>Celery 并发从 8 降到 2 带来第二个正向提升（5 次 A/B 20 并发 +17.6%，p95 -15.4%；10 次最终配置相对 B0 为 2.35×）；</li>
 <li>多热点可以消除锁等待，但 CPU 随即成为上限，吞吐不会线性增长。</li>
 </ul>
 <p>因此，真实系统的优化不能停留在“加 worker”或“调参数”，而需要沿着请求路径逐层测量，识别当前阶段的串行/饱和资源，再决定是缩短临界区、分区、扩容还是限流。</p>

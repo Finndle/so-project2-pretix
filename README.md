@@ -9,7 +9,7 @@ the real external-checkout order API against a single hot quota.
 
 ## Report draft
 
-- [`report/report-draft.md`](report/report-draft.md) — 正文 v0.2
+- [`report/report-draft.md`](report/report-draft.md) — 正文 v0.4
 - [`report/report-draft.pdf`](report/report-draft.pdf) — 渲染后的 PDF
 - [`report/outline.md`](report/outline.md) — 大纲与证据矩阵
 - [`report/figures/`](report/figures/) — 自动生成的图表
