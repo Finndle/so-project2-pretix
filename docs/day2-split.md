@@ -20,8 +20,9 @@
 | task | 7 |
 | redis | 7 |
 
-一次 200 单 / 20 并发：**37.5 orders/s，p95 541ms**。
-对照：Celery=2、unpinned 的 5 次中位数是 **39.17 orders/s，p95 528ms**。
+一次 200 单 / 20 并发：**37.5 orders/s，p95 541ms**。  
+这是单次快速验证，没有做 10 次重复；37.5 与 unpinned 配置的 run-to-run 波动重叠，
+不能据此证明稳定收益。
 
 ## 布局 B
 
@@ -36,10 +37,10 @@
 
 ## 结论
 
-- 拆分 web/task 并做 CPU 隔离没有带来正向收益；
-- 布局 A 接近但略低于 unpinned Celery=2；
-- 布局 B 把 DB 压到 3 核、web 5 核，反而更差；
-- 当前 8 vCPU 下，Linux 调度器 + Celery=2 的 unpinned 配置最好。
+- 拆分 web/task 并做 CPU 隔离没有做 10 次重复，不能证明稳定正向收益；
+- 布局 A 的单次结果落在 unpinned 的波动范围内；布局 B 更差；
+- 部署更复杂，因此不保留；
+- 当前 8 vCPU 下，Linux 调度器 + Celery=2 的 unpinned 配置仍是默认选择。
 
 因此硬件/OS 层的两个尝试（粗粒度 cpuset、web/task 拆分 + cpuset）都是负结果。最终保留：
 

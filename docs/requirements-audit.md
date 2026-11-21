@@ -34,8 +34,8 @@
 | 尝试 | 结果 |
 |---|---|
 | pretix 0–3 / PostgreSQL 4–6 / Redis 7 | 24.61 vs unpinned 32.95 orders/s（20 并发），更差 |
-| web/task 拆分 + cpuset 布局 A | 37.5 vs unpinned Celery=2 39.17 orders/s，略差 |
-| web/task 拆分 + cpuset 布局 B | 33.4 orders/s，更差 |
+| web/task 拆分 + cpuset 布局 A | 单次 37.5 orders/s，落在 unpinned 波动范围内，未做 10 reps，不能证明稳定收益 |
+| web/task 拆分 + cpuset 布局 B | 单次 33.4 orders/s，更差 |
 
 结论：在 8 vCPU 单机上，Linux 调度器 + Celery=2 的 unpinned 配置最好；没有找到硬件层正向优化。
 不要为了“两层”伪造硬件收益；报告已如实写负结果。

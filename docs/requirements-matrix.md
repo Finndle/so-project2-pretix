@@ -30,7 +30,7 @@
 其他层：
 
 - **负结果**：PostgreSQL 配置调优无收益；粗粒度 CPU 绑核反而下降约 25%；拆分 web/task
-  再做 cpuset 隔离也低于 unpinned Celery=2（37.5 / 33.4 vs 39.17 orders/s）；
+  再做 cpuset 布局 A 单次 37.5（落在 unpinned 波动范围，未做 10 reps），布局 B 33.4，未证明稳定收益；
 - **架构实验**：多热点把锁等待从 41.68ms 降到 0.26ms，但 CPU 成为上限，吞吐没有可靠提升；
 - **仅分析**：锁等待、SQL 组成、CPU 饱和。
 

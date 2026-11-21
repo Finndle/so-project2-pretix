@@ -305,9 +305,9 @@ Linux 调度器反而能在 8 个核之间动态分配。因此粗粒度 cpuset 
 最终仍使用 unpinned。
 
 进一步把 web/taskworker 拆成两个容器并分别绑核（web 0–3、db 4–6、task 7），一次
-200 单/20 并发只有 37.5 orders/s、p95 541 ms，仍低于 unpinned Celery=2 的 39.17 orders/s、
-528 ms；改成 web 0–4、db 5–7 后更差（33.4 orders/s）。所以进程级 CPU 隔离也没有带来
-正向收益，细节见 `docs/day2-split.md`。
+200 单/20 并发为 37.5 orders/s、p95 541 ms；改成 web 0–4、db 5–7 后为 33.4 orders/s。
+这两次只是单次快速验证，没有做 10 次重复；37.5 与 unpinned 配置的 run-to-run 波动重叠，
+不足以证明稳定收益，而且部署更复杂，因此未保留。细节见 `docs/day2-split.md`。
 
 ### 5.6 Celery 并发：第二个正向优化
 
