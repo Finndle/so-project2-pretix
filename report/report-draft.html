@@ -34,7 +34,7 @@ hr { border: 0; border-top: 1px solid #dddddd; margin: 12pt 0; }
 <h1 id="pretix">Pretix 热门开票场景的端到端性能优化</h1>
 <h2 id="cpu">从配额锁到 CPU 上限</h2>
 <blockquote>
-<p>报告初稿 v0.4 · 2026-11-20<br>
+<p>报告初稿 v0.5 · 2026-11-22<br>
 作者：&lt;待填写&gt; · 学号：&lt;待填写&gt;<br>
 课程：软件系统优化 · 2026 秋<br>
 代码与实验数据：<code>E:\first_year_master\system_optimize\SO-project2</code></p>
@@ -74,6 +74,18 @@ hr { border: 0; border-top: 1px solid #dddddd; margin: 12pt 0; }
 <li><strong>瓶颈迁移</strong>：多热点消除锁等待后，CPU 成为新上限；分区不是充分条件。</li>
 <li><strong>可复现</strong>：Docker Compose、fixture、压测脚本、原始数据与图表生成脚本全部保留。</li>
 </ol>
+<h3 id="12">1.2 优化层次概览</h3>
+<p>为了避免“只加 worker”或“只调参数”的单一视角，本文按层次组织实验：</p>
+<ul>
+<li><strong>请求运行时</strong>：Gunicorn 1 → 4 workers，正向；</li>
+<li><strong>后台任务/CPU 预算</strong>：Celery 8 → 2，正向；</li>
+<li><strong>数据库配置</strong>：<code>shared_buffers</code>、<code>work_mem</code>、WAL/checkpoint，负结果；</li>
+<li><strong>OS/CPU 绑核</strong>：cpuset 与 web/task 拆分，负结果；</li>
+<li><strong>架构/分区</strong>：单热点 → 多热点，锁等待下降但 CPU 成为上限，未带来可靠吞吐提升。</li>
+</ul>
+<p>其中，<strong>两个正向层</strong>是请求运行时与后台任务/CPU 预算；数据库、CPU 绑核和分区作为
+负结果/瓶颈迁移如实报告。每个结论都有对应的 baseline、重复次数和 raw data，不把
+负结果包装成正向优化。</p>
 <hr>
 <h2 id="2">2. 背景与相关工作</h2>
 <h3 id="21-pretix">2.1 pretix 的订单路径</h3>
@@ -96,6 +108,8 @@ hr { border: 0; border-top: 1px solid #dddddd; margin: 12pt 0; }
 <li><strong>配置优化</strong>：数据库参数常被当作默认优化手段；本文给出一个负结果：在锁约束下，保守配置调优没有可测收益。</li>
 <li><strong>与课程案例的区别</strong>：本文不使用矩阵乘法，也不复刻 Redis 案例；pretix 是真实票务应用，优化对象是订单路径、配额锁和运行时/扩容行为。</li>
 </ul>
+<div style="page-break-before: always;"></div>
+
 <p>表 1 给出本文与相关方向的对照。不同系统、负载和硬件不可直接比较绝对值；这里列出的是本文可复核的量化结果及其与已有工作的关系。</p>
 <p>表 1：相关工作与本文结果对照。</p>
 <table>
