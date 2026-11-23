@@ -14,17 +14,17 @@
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/reproduce.ps1 -Mode best
 ```
 
-输出：
+2026-11-23 clean-state 复跑结果：
 
 ```text
 REPRO_PASS
 mode=best orders=200 concurrency=20 success=200
-p95=635.567 ms throughput=33.341 orders/s
+p95=1292.5 ms throughput=32.0 orders/s
 db_orders=200 quota_left=19800
 ```
 
-说明：这是一次冷/未 warm-up 的 smoke，吞吐低于 10 次重复的 31.40；它的目的是验证流程与
-正确性，不是最终性能数字。
+> 这是冷/未 warm-up 的 smoke，p95 高于 10 次重复的 658ms；它的目的是验证流程与正确性，
+> 不是最终性能数字。
 
 ## 2. 10 次重复的最终配置
 
