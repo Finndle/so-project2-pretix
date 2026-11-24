@@ -1,19 +1,20 @@
-# 后续时间线（2026-11-23 v4）
+# 后续时间线（2026-11-24 v5）
 
 ## 当前进度
 
-截至 2026-11-23：
+截至 2026-11-24：
 
 - pretix 真实订单 API 已跑通；
 - baseline、锁/SQL profiling、配置 A/B、多热点、CPU 绑核、Celery 并发都完成；
 - **两个正向层**：Gunicorn 1→4；Celery 8→2；
 - 最终配置：4 Gunicorn + Celery 2 + unpinned + PostgreSQL 默认；
 - 最终验证：REPRO_PASS、200/200 成功、售罄 10/10 400、零超卖、409=0；
-- 报告 v0.5、图表、复现脚本、manifest、提交包、GitHub 已同步；
+- 报告 v0.6、图表、复现脚本、manifest、提交包、GitHub 已同步；
 - 11/20：关键配置 10 次重复完成（B0 vs Best）；100 并发容量点完成（33.66 orders/s，p95 2,973ms）；
 - 11/20：CPU 成本采样完成（145.3 CPU-seconds / 1k orders）；
 - 11/22：报告 v0.5（新增优化层次概览），实验正式冻结；
 - 11/23：clean-state `reproduce.ps1 -Mode best` 通过（200/200，quota 19,800）；
+- 11/24：报告 v0.6，表/图编号检查通过；
 - 硬件层尝试（cpuset、web/task 拆分）均为负结果。
 
 相比原计划（11/22 完成 baseline、11/29 功能冻结、12 月写作），当前提前约 **2 周**。所以后续不再“赶实验”，重点是：
