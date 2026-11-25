@@ -1,7 +1,7 @@
 # Pretix 热门开票场景的端到端性能优化
 ## 从配额锁到 CPU 上限
 
-> 报告初稿 v0.6 · 2026-11-24  
+> 报告初稿 v0.7 · 2026-11-25  
 > 作者：<待填写> · 学号：<待填写>  
 > 课程：软件系统优化 · 2026 秋  
 > 代码与实验数据：`E:\first_year_master\system_optimize\SO-project2`
@@ -373,6 +373,9 @@ Celery 默认 8 个子进程，会和 Gunicorn/PostgreSQL 抢 CPU。把 Celery �
   附近饱和；
 - **CPU 成本**：一次 200 单/50 并发采样为 **145.3 CPU-seconds / 1k orders**
   （应用 86.6、数据库 56.3、Redis 2.4）；
+- **Clean-room**：从 `git archive` 的干净副本 + 全新 Docker volume 运行
+  `reproduce.ps1 -Mode best`，输出 `REPRO_PASS`，200/200 成功，quota 19,800；
+  冷启动 p95 1,140ms、31.7 orders/s，符合未 warm-up 的预期；
 - 若业务 SLO 严格要求 p95 ≤ 500ms，20 并发的 658ms 仍未达标；50 并发仍有明显差距。
 
 细节见 `docs/final-validation.md` 和 `docs/p1-results.md`。
@@ -504,7 +507,7 @@ python scripts/make_figures.py
 | 图 5、表 4 | `docs/day2-config-e3.md`；默认/调优各 3–4 次运行 |
 | 表 6 | `results/affinity-summary-20261119-125910.csv`；`docs/day2-affinity.md` |
 | 表 7 | `results/celery8-summary-20261119-131059.csv`、`results/celery2-summary-20261119-130849.csv`；`docs/day2-celery.md` |
-| 5.7 验证 | `docs/final-validation.md`、`docs/p1-results.md`、`docs/cost.md`、`results/p1-10reps-stats.json`、`results/p1-100-summary-20261120-234237.csv`、`results/p1-cpu-cost.csv`；售罄 `results/20261119T053920Z-209fa0-smoke.csv` |
+| 5.7 验证 | `docs/final-validation.md`、`docs/p1-results.md`、`docs/cost.md`、`docs/clean-room.md`、`results/p1-10reps-stats.json`、`results/p1-100-summary-20261120-234237.csv`、`results/p1-cpu-cost.csv`；售罄 `results/20261119T053920Z-209fa0-smoke.csv` |
 
 报告中的数字均由上述 CSV/Markdown 记录汇总得到；图表由 `scripts/make_figures.py` 生成。
 

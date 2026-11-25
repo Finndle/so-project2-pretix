@@ -34,7 +34,7 @@ hr { border: 0; border-top: 1px solid #dddddd; margin: 12pt 0; }
 <h1 id="pretix">Pretix 热门开票场景的端到端性能优化</h1>
 <h2 id="cpu">从配额锁到 CPU 上限</h2>
 <blockquote>
-<p>报告初稿 v0.6 · 2026-11-24<br>
+<p>报告初稿 v0.7 · 2026-11-25<br>
 作者：&lt;待填写&gt; · 学号：&lt;待填写&gt;<br>
 课程：软件系统优化 · 2026 秋<br>
 代码与实验数据：<code>E:\first_year_master\system_optimize\SO-project2</code></p>
@@ -655,6 +655,9 @@ Linux 调度器反而能在 8 个核之间动态分配。因此粗粒度 cpuset 
   附近饱和；</li>
 <li><strong>CPU 成本</strong>：一次 200 单/50 并发采样为 <strong>145.3 CPU-seconds / 1k orders</strong>
   （应用 86.6、数据库 56.3、Redis 2.4）；</li>
+<li><strong>Clean-room</strong>：从 <code>git archive</code> 的干净副本 + 全新 Docker volume 运行
+  <code>reproduce.ps1 -Mode best</code>，输出 <code>REPRO_PASS</code>，200/200 成功，quota 19,800；
+  冷启动 p95 1,140ms、31.7 orders/s，符合未 warm-up 的预期；</li>
 <li>若业务 SLO 严格要求 p95 ≤ 500ms，20 并发的 658ms 仍未达标；50 并发仍有明显差距。</li>
 </ul>
 <p>细节见 <code>docs/final-validation.md</code> 和 <code>docs/p1-results.md</code>。</p>
@@ -800,7 +803,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run_hotspots.ps1 `
 </tr>
 <tr>
 <td>5.7 验证</td>
-<td><code>docs/final-validation.md</code>、<code>docs/p1-results.md</code>、<code>docs/cost.md</code>、<code>results/p1-10reps-stats.json</code>、<code>results/p1-100-summary-20261120-234237.csv</code>、<code>results/p1-cpu-cost.csv</code>；售罄 <code>results/20261119T053920Z-209fa0-smoke.csv</code></td>
+<td><code>docs/final-validation.md</code>、<code>docs/p1-results.md</code>、<code>docs/cost.md</code>、<code>docs/clean-room.md</code>、<code>results/p1-10reps-stats.json</code>、<code>results/p1-100-summary-20261120-234237.csv</code>、<code>results/p1-cpu-cost.csv</code>；售罄 <code>results/20261119T053920Z-209fa0-smoke.csv</code></td>
 </tr>
 </tbody>
 </table>
