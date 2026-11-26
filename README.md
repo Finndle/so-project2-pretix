@@ -28,7 +28,8 @@ Scope freeze: [`docs/scope-freeze.md`](docs/scope-freeze.md).
 Code-patch evaluation: [`docs/code-patch-evaluation.md`](docs/code-patch-evaluation.md).  
 Best known config: [`docs/best-config.md`](docs/best-config.md).  
 Submission checklist: [`docs/submission-checklist.md`](docs/submission-checklist.md).  
-Requirements audit: [`docs/requirements-audit.md`](docs/requirements-audit.md).
+Requirements audit: [`docs/requirements-audit.md`](docs/requirements-audit.md).  
+Results freeze: [`docs/results-freeze.md`](docs/results-freeze.md).
 
 ## Quick start
 
