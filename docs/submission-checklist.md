@@ -4,6 +4,7 @@
 
 - [ ] 报告封面填写姓名、学号、日期
 - [ ] 如课程要求，附“独立完成声明”和“AI 使用说明”
+- [ ] 邮件正文/附件按 `docs/submission-email.md` 发送
 - [ ] `report/report-draft.pdf`（最终版另存为 `report.pdf`）
 - [ ] `report/report-draft.md` 或 LaTeX 源文件
 - [ ] 代码：`scripts/`、`docker-compose.yml`、`config/`

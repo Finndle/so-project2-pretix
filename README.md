@@ -29,7 +29,8 @@ Code-patch evaluation: [`docs/code-patch-evaluation.md`](docs/code-patch-evaluat
 Best known config: [`docs/best-config.md`](docs/best-config.md).  
 Submission checklist: [`docs/submission-checklist.md`](docs/submission-checklist.md).  
 Requirements audit: [`docs/requirements-audit.md`](docs/requirements-audit.md).  
-Results freeze: [`docs/results-freeze.md`](docs/results-freeze.md).
+Results freeze: [`docs/results-freeze.md`](docs/results-freeze.md).  
+Submission email: [`docs/submission-email.md`](docs/submission-email.md).
 
 ## Quick start
 

@@ -1,0 +1,65 @@
+# 提交邮件模板
+
+## 收件人
+
+- `tyliu@stu.ecnu.edu.cn`（助教 刘通宇）
+- `imguo@dase.ecnu.edu.cn`（教师 郭健美）
+
+## 主题
+
+```text
+[系统优化课程项目] 姓名-学号-Pretix 热门开票场景性能优化
+```
+
+## 正文
+
+```text
+老师好：
+
+附件是本人的《软件系统优化》课程项目材料。
+
+题目：Pretix 热门开票场景的端到端性能优化——从配额锁到 CPU 上限
+
+项目简介：
+以真实开源票务系统 pretix 为对象，通过 external checkout API 构造单热点配额负载，
+完成 baseline、锁/SQL profiling、配置 A/B、多热点、CPU 绑核和 Celery 并发实验。
+最终配置为 4 Gunicorn workers + Celery 2 + unpinned + PostgreSQL 默认。
+
+关键结果：
+- 相对 B0（1 worker），20 并发吞吐 13.38 -> 31.40 orders/s（2.35x），p95 1,506 -> 658 ms；
+- 50 并发吞吐 13.00 -> 29.66 orders/s（2.28x），p95 3,867 -> 1,665 ms；
+- 每单约 53 条 SQL，单热点锁查询占订单 API DB 时间约 87%；
+- 多热点把锁等待降到 0.26 ms，但 CPU 达到约 6.8-7.0/8 核；
+- clean-room 复现 REPRO_PASS，200/200 成功，quota 剩余 19,800。
+
+复现：
+  docker compose -f docker-compose.yml -f docker-compose.celery2.yml up -d
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/reproduce.ps1 -Mode best
+
+附件：
+- report.pdf
+- code.zip（含源码、脚本、配置、环境清单）
+- raw-data.zip 或网盘链接（原始/中间/结果数据 + manifest）
+- 如文件较大，报告和代码附件 + 数据网盘链接
+
+谢谢！
+姓名：
+学号：
+日期：2026-12-13
+```
+
+## 附件清单
+
+- [ ] `report.pdf`（最终版）
+- [ ] `code.zip`（源码、脚本、Docker Compose、config、docs）
+- [ ] `raw-data.zip` 或网盘链接（原始 CSV/meta + `results/data-manifest.json`）
+- [ ] 可选：GitHub 私有仓库链接
+
+## 发送前检查
+
+- [ ] 报告封面姓名/学号/日期已填；
+- [ ] 报告 PDF 可打开，图表/表格不断裂；
+- [ ] zip 不含 `.env`、token、`.git`、Docker volume；
+- [ ] `reproduce.ps1 -Mode best` 在干净环境输出 `REPRO_PASS`；
+- [ ] 附件大小可发送；超限则用网盘链接；
+- [ ] 12/13 提前发送，12/14 确认回执。
