@@ -2,22 +2,24 @@
 
 This repository is the working lab for the course project:
 
-> **Pretix 热门开票场景的端到端性能优化：配额锁临界区、运行时配置与水平扩容**
+> **Pretix 热门开票场景的性能优化：从配额锁到 CPU 上限**
 
 It runs a real pretix installation locally (pretix + PostgreSQL + Redis) and exercises
 the real external-checkout order API against a single hot quota.
 
-## Report draft
+## Report
 
-- [`report/report-draft.md`](report/report-draft.md) — 正文 v0.7
-- [`report/report-draft.pdf`](report/report-draft.pdf) — 渲染后的 PDF
+- [`report/report-draft.md`](report/report-draft.md) — 报告 Markdown 源（葛逸涛，51290713114）
+- [`report/report.docx`](report/report.docx) — 课程模板 Word
+- [`report/report.pdf`](report/report.pdf) — Word 导出的 PDF
 - [`report/outline.md`](report/outline.md) — 大纲与证据矩阵
 - [`report/figures/`](report/figures/) — 自动生成的图表
 
-Render the PDF with:
+Render the DOCX/PDF with:
 
 ```powershell
-python scripts/render_report.py
+python scripts/render_report_docx.py
+# then convert report/report.docx to report/report.pdf via Word/WPS/LibreOffice
 ```
 
 Schedule: [`docs/revised-timeline.md`](docs/revised-timeline.md).  
@@ -30,7 +32,9 @@ Best known config: [`docs/best-config.md`](docs/best-config.md).
 Submission checklist: [`docs/submission-checklist.md`](docs/submission-checklist.md).  
 Requirements audit: [`docs/requirements-audit.md`](docs/requirements-audit.md).  
 Results freeze: [`docs/results-freeze.md`](docs/results-freeze.md).  
-Submission email: [`docs/submission-email.md`](docs/submission-email.md).
+Freeze confirmation: [`docs/results-freeze-confirmation.md`](docs/results-freeze-confirmation.md).  
+Submission email: [`docs/submission-email.md`](docs/submission-email.md).  
+Final deliverables: [`docs/deliverables.md`](docs/deliverables.md).
 
 ## Quick start
 

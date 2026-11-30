@@ -2,33 +2,42 @@
 
 ## 提交物
 
-- [ ] 报告封面填写姓名、学号、日期
+- [x] 报告封面填写姓名、学号、日期（葛逸涛 / 51290713114）
 - [ ] 如课程要求，附“独立完成声明”和“AI 使用说明”
 - [ ] 邮件正文/附件按 `docs/submission-email.md` 发送
-- [ ] `report/report-draft.pdf`（最终版另存为 `report.pdf`）
-- [ ] `report/report-draft.md` 或 LaTeX 源文件
-- [ ] 代码：`scripts/`、`docker-compose.yml`、`config/`
-- [ ] 环境说明：`README.md`、`docs/pretix-setup.md`、`docs/reproduction.md`
-- [ ] 原始/中间/结果数据：`results/`（含 `data-manifest.json`）
-- [ ] 图表：`report/figures/`
-- [ ] 复现脚本：`scripts/reproduce.ps1`、`run_baseline.ps1`、`run_hotspots.ps1`
-- [ ] 作业要求对照：`docs/requirements-matrix.md`
+- [x] 四个附件按 `dist/deliverables-20261130/`：report.pdf、report.docx、code.zip、raw-data.zip
+- [x] `report/report.pdf` + `report/report.docx`（最终版）
+- [x] `report/report-draft.md`（Markdown 源）
+- [x] 代码：`scripts/`、`docker-compose*.yml`、`config/`
+- [x] 环境说明：`README.md`、`docs/environment.md`、`docs/reproduction.md`
+- [x] 原始/中间/结果数据：`results/`（含 `data-manifest.json`）
+- [x] 图表：`report/figures/`
+- [x] 复现脚本：`scripts/reproduce.ps1`、`run_baseline.ps1`、`run_hotspots.ps1`
+- [x] 作业要求对照：`docs/requirements-matrix.md`、`docs/requirements-audit.md`
 
 ## 打包
 
 ```powershell
-python scripts/render_report.py
+# 1) 从 Markdown 生成课程模板 Word
+& $PY scripts/render_report_docx.py
+# 2) Word/WPS/LibreOffice 导出 report/report.pdf
+# 3) 打包
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package_submission.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package_deliverables.ps1 -Stamp 20261130
 ```
 
-输出：`dist/so-project2-submission-YYYYMMDD.zip`
+输出：
+
+- `dist/so-project2-submission-20261130.zip`
+- `dist/deliverables-20261130/`
 
 打包前检查：
 
-- [ ] zip 里没有 `.env`、token、`.git`、Docker volume；
-- [ ] raw CSV 中有合成邮箱，但没有真实用户数据；
-- [ ] 报告 PDF 能打开、图表/表格不断裂；
-- [ ] 干净目录下 `scripts/reproduce.ps1 -Mode smoke` 输出 `REPRO_PASS`。
+- [x] zip 里没有 `.env`、token、`.git`、Docker volume；
+- [x] raw CSV 中只有合成邮箱，没有真实用户数据；
+- [x] 报告 PDF 能打开，图表/表格未断裂；
+- [x] `python scripts/check_package.py`：547 entries，required ok，forbidden none；
+- [x] clean-room 下 `scripts/reproduce.ps1 -Mode best` 输出 `REPRO_PASS`（2026-11-25）。
 
 ## 邮件
 
@@ -37,21 +46,18 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package_submission.p
 - `tyliu@stu.ecnu.edu.cn`（助教 刘通宇）
 - `imguo@dase.ecnu.edu.cn`（教师 郭健美）
 
-主题建议：
+主题：
 
 ```text
-[系统优化课程项目] 姓名-学号-Pretix 热门开票场景性能优化
+[系统优化课程项目] 葛逸涛-51290713114-Pretix 热门开票场景性能优化
 ```
 
-正文包含：
-
-- 200 字摘要；
-- 关键结果（4 workers、锁等待、CPU 上限）；
-- 复现命令（`reproduce.ps1 -Mode smoke`）；
-- 附件/网盘链接。
+正文与附件清单见 `docs/submission-email.md`。
 
 ## 时间
 
-- 12/13 提前提交；
-- 12/14 确认回执并归档；
-- 提交后不再改代码，保留 `v1.0-submit` tag。
+- 12/2：最终 clean-room dry run + 最终包；
+- 12/6：报告候选复核；
+- 12/13：提前提交；
+- 12/14：确认回执并归档；
+- 提交后打 tag：`v1.0-submit`。

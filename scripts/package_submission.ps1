@@ -6,8 +6,8 @@ $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
 
-if (-not (Test-Path "report/report-draft.pdf")) {
-    throw "report/report-draft.pdf not found; run python scripts/render_report.py first."
+if (-not (Test-Path "report/report.pdf")) {
+    throw "report/report.pdf not found; run scripts/render_report_docx.py and office_convert first."
 }
 
 Write-Host "=== manifest ==="
@@ -42,7 +42,7 @@ foreach ($item in $items) {
 }
 
 # Do not ship local-only / secret files.
-foreach ($exclude in @(".env", "results/report-preview.html")) {
+foreach ($exclude in @(".env", "results/report-preview.html", "report/report-draft.pdf", "report/report-draft.html")) {
     $p = Join-Path $stage $exclude
     if (Test-Path $p) { Remove-Item -Force $p }
 }

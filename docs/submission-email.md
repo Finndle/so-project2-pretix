@@ -8,7 +8,7 @@
 ## 主题
 
 ```text
-[系统优化课程项目] 姓名-学号-Pretix 热门开票场景性能优化
+[系统优化课程项目] 葛逸涛-51290713114-Pretix 热门开票场景性能优化
 ```
 
 ## 正文
@@ -37,14 +37,15 @@
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/reproduce.ps1 -Mode best
 
 附件：
-- report.pdf
-- code.zip（含源码、脚本、配置、环境清单）
-- raw-data.zip 或网盘链接（原始/中间/结果数据 + manifest）
+- report.pdf（约 0.8 MB，Word 导出）
+- report.docx（约 2.1 MB，可编辑源文件）
+- code.zip（约 0.45 MB，源码/脚本/配置/文档）
+- raw-data.zip（约 1.74 MB，原始/中间/结果数据 + manifest）
 - 如文件较大，报告和代码附件 + 数据网盘链接
 
 谢谢！
-姓名：
-学号：
+姓名：葛逸涛
+学号：51290713114
 日期：2026-12-13
 ```
 
