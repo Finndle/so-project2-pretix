@@ -170,10 +170,12 @@ def add_code(doc, lines: list[str]):
 def add_image(doc, path: Path, caption: str):
     p = doc.add_paragraph()
     fmt_para(p, first_indent=False, before=6, after=3, align=WD_ALIGN_PARAGRAPH.CENTER)
+    p.paragraph_format.keep_with_next = True
+    p.paragraph_format.keep_together = True
     run = p.add_run()
     with Image.open(path) as im:
         w, h = im.size
-    max_w = Cm(15.2)
+    max_w = Cm(14.5)
     # height limit to keep figure on page
     max_h = Cm(16.5)
     width = max_w
@@ -359,7 +361,7 @@ def main() -> int:
             i += 1
             continue
 
-        if s.startswith("表 ") and "：" in s:
+        if re.match(r"^表\s*\d+：", s):
             pending_caption = s
             i += 1
             continue

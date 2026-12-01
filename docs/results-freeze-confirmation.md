@@ -7,13 +7,13 @@
 
 - 姓名：葛逸涛
 - 学号：51290713114
-- 报告：`report/report.pdf`（Word 导出，16 页，含课程要求对照附录）
+- 报告：`report/report.pdf`（Word 导出，19 页，含运行截图）
 
 ## 当前校验
 
 | 文件 | SHA-256 |
 |---|---|
-| `report/report.pdf` | `C5F3D92748A27966CF9B4927EEF07B2C52E664600774D060115AE8076502B100` |
+| `report/report.pdf` | `50BC4D099A52E34F7E8A00F37D7F0D76F22457E30A4D18C17EEA9471967C42D1` |
 | `results/data-manifest.json` | 以最终包内为准 |
 | 最终提交包 | 见 `dist/SHA256SUMS-20261130.txt` |
 

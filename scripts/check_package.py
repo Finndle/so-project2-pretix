@@ -9,7 +9,11 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ZIP = ROOT / "dist/so-project2-submission-20261130.zip"
+ZIPS = sorted((ROOT / "dist").glob("so-project2-submission-*.zip"), key=lambda p: p.stat().st_mtime)
+if not ZIPS:
+    print("no submission zip found")
+    raise SystemExit(1)
+ZIP = ZIPS[-1]
 
 REQUIRED = [
     "report/report.pdf",

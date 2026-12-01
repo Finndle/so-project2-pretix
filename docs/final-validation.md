@@ -1,6 +1,6 @@
 # 最终配置验证
 
-日期：2026-11-19
+日期：2026-11-19（初版）/ 2026-12-01（最终 dry run）
 
 最终配置：
 
@@ -25,6 +25,15 @@ db_orders=200 quota_left=19800
 
 > 这是冷/未 warm-up 的 smoke，p95 高于 10 次重复的 658ms；它的目的是验证流程与正确性，
 > 不是最终性能数字。
+
+2026-12-01 最终 dry run（与最终 Word 报告同一天构建）：
+
+```text
+REPRO_PASS
+mode=best orders=200 concurrency=20 success=200
+p95=1155.4 ms throughput=31.8 orders/s
+db_orders=200 quota_left=19800
+```
 
 ## 2. 10 次重复的最终配置
 

@@ -37,8 +37,8 @@
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/reproduce.ps1 -Mode best
 
 附件：
-- report.pdf（约 0.8 MB，Word 导出）
-- report.docx（约 2.1 MB，可编辑源文件）
+- report.pdf（约 0.85 MB，Word 导出）
+- report.docx（约 2.13 MB，可编辑源文件）
 - code.zip（约 0.45 MB，源码/脚本/配置/文档）
 - raw-data.zip（约 1.74 MB，原始/中间/结果数据 + manifest）
 - 如文件较大，报告和代码附件 + 数据网盘链接

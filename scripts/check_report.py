@@ -20,11 +20,11 @@ def main() -> int:
         if not (REPORT.parent / rel).exists():
             errors.append(f"missing image: {rel} ({caption})")
 
-    table_numbers = [int(n) for n in re.findall(r"^表 (\d+)：", text, re.M)]
+    table_numbers = [int(n) for n in re.findall(r"^表\s*(\d+)：", text, re.M)]
     if table_numbers != list(range(1, len(table_numbers) + 1)):
         errors.append(f"table numbers not sequential: {table_numbers}")
 
-    figure_numbers = [int(n) for n in re.findall(r"!\[图 (\d+)", text)]
+    figure_numbers = [int(n) for n in re.findall(r"!\[图\s*(\d+)", text)]
     if figure_numbers != list(range(1, len(figure_numbers) + 1)):
         errors.append(f"figure numbers not sequential: {figure_numbers}")
 
