@@ -42,3 +42,19 @@ db_orders=200 quota_left=19800
 - 200/200 成功、DB 订单 200、quota 19,800，说明一键复现流程与正确性检查成立；
 - 原始数据：`results/clean-room-20261125.csv`、`results/clean-room-20261125.meta.json`；
 - 测试后已删除临时目录和 clean-room volumes，不影响主实验数据。
+
+## 2026-12-02 最终 clean-room
+
+Commit：`f698476`（含最终 Word/PDF 与运行截图）
+
+```text
+REPRO_PASS
+mode=best orders=200 concurrency=20 success=200
+p95=1292.7 ms throughput=30.4 orders/s
+db_orders=200 quota_left=19800
+```
+
+- 仍是 `git archive` + 全新 named volumes；
+- 200/200 成功，quota 19,800；
+- 原始数据：`results/clean-room-20261202.csv`、`results/clean-room-20261202.meta.json`；
+- 测试后删除临时目录和 clean-room volumes。
