@@ -23,15 +23,17 @@
 
 ## 1. 引言
 
-### 1.1研究背景
+### 1.1 研究背景
 
-热门场次开票时，大量用户会在短时间内抢购少数配额，系统既需要保证不超卖，又需要控制下单延迟。直观的优化方式是增加Gunicorn worker数，但在共享库存和共享数据库的系统中，这一手段往往在某个点之后失效。
+热门场次开票时，大量用户会在短时间内抢购少数配额，系统既需要保证不超卖，又需要控制下单延迟。直观的优化方式是增加Gunicorn worker数，但在共享库存和共享数据库的系统中，这一手段往往在某个点之后失效。实验首先沿着这一思路扩展worker，直到4个worker之后吞吐不再增长，才转向数据库锁和CPU。
 
 本文选择pretix而非自建的CRUD示例，是因为pretix是实际投入使用的票务系统，其订单路径包含配额、订单、支付、日志和webhook等业务逻辑，external checkout API也是面向集成方的真实接口。需要说明的是，本文的数据只代表单机实验环境，不等同于生产集群的绝对性能。
 
+从课程项目的角度看，这个案例的意义不在于提出新的锁算法，而在于把课堂上的锁竞争、尾延迟和CPU饱和放到同一个真实系统里对照观察。相比单独做一个微基准，这种做法的好处是能看到一个瓶颈解决之后，下一个瓶颈从哪里冒出来。
+
 受课程项目周期和一台8 vCPU主机的限制，本文未开展多机、分库或生产集群实验，也未修改pretix源码。这些限制在第7节统一说明。
 
-### 1.2研究问题
+### 1.2 研究问题与主要工作
 
 本文关注四个问题：
 
@@ -40,15 +42,13 @@
 - 将流量分散到多个热点后，瓶颈会转移到哪里？
 - 保守的PostgreSQL配置调优能否改善该负载？
 
-### 1.3主要工作
-
-本文的主要工作包括三个部分：
+围绕上述问题，本文主要做了三部分工作：
 
 1. 在控制变量的前提下，测量1/2/4/8个Gunicorn worker、20/50并发下的吞吐、p50/p95/p99和成功率；
 2. 结合 `pg_stat_statements`、`pg_locks` 和 `docker stats` 分析4个worker之后吞吐不再增长的原因，并比较单热点与多热点；
 3. 评估PostgreSQL参数、CPU绑核、web/task拆分和Celery并发四类优化，最终保留Gunicorn与Celery两个正向改动。
 
-### 1.4优化层次与报告组织
+### 1.3 优化层次与报告组织
 
 为避免只关注单一参数，本文将实验按层次组织：
 
@@ -58,7 +58,7 @@
 - OS/CPU绑核：cpuset、web/task拆分；
 - 架构/分区：单热点与多热点。
 
-其中前两层取得了正向收益；后几层要么为负结果，要么只是将瓶颈从一处转移到另一处。后文按此顺序展开。
+其中前两层取得了正向收益；后几层要么为负结果，要么只是将瓶颈从一处转移到另一处。后文按“背景—方法—结果—讨论—复现”的顺序展开。
 
 ---
 
@@ -83,7 +83,7 @@ load generator
 
 external checkout API会检查配额、座位和优惠券，并以原子方式创建订单（[pretix external checkout](https://docs.pretix.eu/dev/api/guides/custom_checkout.html)）。本文使用的就是这条真实集成路径，没有走测试专用接口。
 
-### 2.2相关工作与差异
+### 2.2 相关工作与差异
 
 本文主要参考了四类工作。第一类是数据库锁竞争，Kleppmann的书里讲到热点行、事务长度和隔离级别 [8]；本文关注的热点不是普通行锁，而是pretix自己封装的quota advisory lock。第二类是尾延迟，Dean和Barroso的 *The Tail at Scale* [6] 提醒不能只看平均延迟，因此实验同时记录p50/p95/p99和409。第三类是可扩展性模型，USL/Amdahl [7] 说明共享串行部分会限制扩展，本文实验中也观察到“加worker→锁等待→CPU上限”的过程。第四类是数据库配置，PostgreSQL文档中讨论了缓冲区、WAL和连接参数 [5]，但本文在该负载上未测出明显收益。
 
@@ -108,7 +108,7 @@ external checkout API会检查配额、座位和优惠券，并以原子方式�
 
 ## 3. 系统与实验负载
 
-### 3.1环境
+### 3.1 环境
 
 实验在Windows主机的Docker Desktop环境中完成，容器为Linux环境，具体配置如下：
 
@@ -143,7 +143,7 @@ external checkout API会检查配额、座位和优惠券，并以原子方式�
 - 每次200单；baseline重复5次，hotspot重复3次；
 - 每次实验前重置订单和quota，先跑一小段warm-up。
 
-### 3.3指标与正确性
+### 3.3 指标与正确性
 
 本文主要考察四个指标：
 
@@ -158,28 +158,34 @@ external checkout API会检查配额、座位和优惠券，并以原子方式�
 
 ## 4. 方法
 
+### 4.1 实验流程
+
 实验方法遵循“测量—分析—优化—验证”的流程：
 
 1. 先跑baseline，记录p50/p95/p99、吞吐、成功率和HTTP状态码；
-2. 如果吞吐不涨或延迟变差，就去数据库里看SQL和锁：用 `pg_stat_statements` 统计调用次数和执行时间，用 `pg_locks` 看advisory lock的granted/waiting数量，用 `docker stats` 采样pretix和PostgreSQL的CPU；
+2. 如果吞吐不涨或延迟变差，就到数据库里看SQL和锁：用 `pg_stat_statements` 统计调用次数和执行时间，用 `pg_locks` 看advisory lock的granted/waiting数量，用 `docker stats` 采样pretix和PostgreSQL的CPU；
 3. 再回到pretix代码里确认锁的范围，主要看 `_perform_order`、`_check_positions` 和 `lock_objects` 这几个函数；
 4. 根据怀疑点做对照实验，最后用重复运行和正确性检查确认结果。
 
-实验分三组：
+### 4.2 变量与对照
+
+实验最初分三组：
 
 - E1：Gunicorn worker数（1/2/4/8）；
 - E2：保守的PostgreSQL配置；
 - E3：单热点vs多热点。
 
-后面又补了CPU绑核和Celery并发两组，因为E1/E3的结果显示瓶颈在CPU和后台进程上。
+E1/E3的结果显示瓶颈逐渐转移到CPU和后台进程，因此后续又补充了CPU绑核和Celery并发两组对照。这样安排的好处是，每一组实验都建立在前一组暴露出的问题上，而不是一开始就把所有参数混在一起。
 
-测量工具为自建的Python标准库脚本 `scripts/order_smoke.py`，支持多event轮询；外层通过 `scripts/run_baseline.ps1` 和 `scripts/run_hotspots.ps1` 运行矩阵，原始CSV和meta JSON保存在 `results/` 下。
+### 4.3 数据与工具
+
+测量工具为自建的Python标准库脚本 `scripts/order_smoke.py`，支持多event轮询；外层通过 `scripts/run_baseline.ps1` 和 `scripts/run_hotspots.ps1` 运行矩阵，原始CSV和meta JSON保存在 `results/` 下。每次运行结束后，脚本会检查订单数、quota可用量和HTTP状态码，避免只留下“跑得快”但数据错误的记录。
 
 ---
 
 ## 5. 结果
 
-### 5.1 Worker扩展：4是拐点
+### 5.1 Gunicorn worker扩展
 
 表2：Worker扩展（5次重复中位数，每次200单）。
 
@@ -196,11 +202,11 @@ external checkout API会检查配额、座位和优惠券，并以原子方式�
 
 ![图2 Worker扩展](figures/fig_worker_scaling.png)
 
-表2表明，1到2个worker的提升最大，约从12.3增至22 orders/s；2到4仍有提升，但已开始变慢；4到8基本不涨，p95也没有明显改善。
+表2表明，1到2个worker的提升最大，约从12.3增至22 orders/s；2到4仍有提升，但已开始变慢；4到8基本不涨，p95也没有明显改善。这一结果与实验初期的预期不同：通常容易认为worker越多吞吐越高，但实测显示，4个worker之后增加的主要是排队和锁等待。
 
 8 workers / 20并发的一次运行里出现了4个HTTP 409，返回的是 `The server was too busy to process your request.`。这和pretix的3秒锁获取超时是对得上的。也就是说，超过拐点之后，继续加worker不只是“没收益”，还会把排队变成失败。
 
-### 5.2锁等待与SQL组成
+### 5.2 配额锁与SQL时间
 
 #### 4 vs 8 workers
 
@@ -229,7 +235,7 @@ worker翻倍之后，平均锁等待差不多是原来的4.2倍，吞吐反而�
 
 图4中订单写入、position、payment、log等SQL的单条开销都不高，真正占时间的是等待锁。因此，优化单条SQL的收益有限，重点应放在缩短锁内工作或减少锁竞争上。
 
-### 5.3配置优化：负结果
+### 5.3 PostgreSQL配置对照
 
 测试的是一组较保守的PostgreSQL配置：
 
@@ -252,11 +258,11 @@ worker翻倍之后，平均锁等待差不多是原来的4.2倍，吞吐反而�
 
 ![图5配置A/B](figures/fig_config_ab.png)
 
-未测出收益。第一次数据库重启后的运行较慢（24.5 orders/s，p95 1,584 ms），将其作为warm-up排除。该结果说明，在单热点锁限制下，缓冲区和WAL配置不是主要矛盾；实验也没有通过关闭durability来换取吞吐。
+未测出收益。第一次数据库重启后的运行较慢（24.5 orders/s，p95 1,584 ms），将其作为warm-up排除。该结果说明，在单热点锁限制下，缓冲区和WAL配置不是主要矛盾；实验也没有通过关闭durability来换取吞吐。这一负结果影响了后续的实验判断：不能把“调参”当成默认答案，仍需先找到真正的串行点。
 
 <div style="page-break-before: always;"></div>
 
-### 5.4单热点vs多热点：锁消失，CPU到顶
+### 5.4 单热点与多热点对照
 
 表5：单热点vs多热点（3次重复中位数，每次200单，4 workers）。
 
@@ -273,7 +279,7 @@ worker翻倍之后，平均锁等待差不多是原来的4.2倍，吞吐反而�
 
 这里1热点/20并发跑出了31.7 orders/s，比5.1的26.8高，主要是reset之后数据库更“热”、表也更小。所以这张表更适合看同一批实验内部的相对关系，不适合直接和5.1的绝对值比。
 
-锁等待的变化很明显。下面两次是单次profiling运行，用来看锁查询本身，不是重复中位数：
+锁等待的变化很明显。下面两次是单次profiling运行，用来看锁查询本身，不是重复中位数。也正是在这组对照之后，瓶颈判断开始从“锁”转向“CPU”。
 
 | 配置 | 吞吐 | 锁查询mean |
 |---|---:|---:|
@@ -294,7 +300,7 @@ worker翻倍之后，平均锁等待差不多是原来的4.2倍，吞吐反而�
 
 4热点 + 8 workers的一次运行反而降到30.6 orders/s、p95 2,581 ms。锁已经不是问题了，但CPU和worker之间的竞争变成了新的上限。
 
-### 5.5 CPU绑核：负结果
+### 5.5 CPU绑核
 
 实验初期曾尝试将进程按核分离，具体为pretix绑CPU 0–3、PostgreSQL绑4–6、Redis绑7，4 workers，200单/次，5次重复：
 
@@ -313,7 +319,7 @@ worker翻倍之后，平均锁等待差不多是原来的4.2倍，吞吐反而�
 
 <div style="page-break-before: always;"></div>
 
-### 5.6 Celery并发：第二个正向优化
+### 5.6 Celery并发
 
 Celery默认使用8个子进程，会与Gunicorn和PostgreSQL竞争CPU。本文将Celery并发从8降至2，保持4个Gunicorn worker、unpinned，200单/次，5次重复：
 
@@ -332,7 +338,7 @@ Celery默认使用8个子进程，会与Gunicorn和PostgreSQL竞争CPU。本文�
 
 这样就有了第二个正向改动：Gunicorn worker数管请求运行时，Celery并发管后台任务和CPU预算。代价是webhook、通知、PDF这些后台任务可能排队更久，生产上要同时看队列长度和任务延迟。
 
-### 5.7最终配置验证
+### 5.7 最终配置验证
 
 最后保留的配置是4 Gunicorn + Celery 2 + unpinned + PostgreSQL默认。
 
@@ -348,7 +354,7 @@ Celery默认使用8个子进程，会与Gunicorn和PostgreSQL竞争CPU。本文�
 
 细节在 `docs/final-validation.md` 和 `docs/p1-results.md`。
 
-### 5.8实际运行记录
+### 5.8 实际运行记录
 
 图9是一次最终复现的终端输出节选。为了突出关键信息，这里只保留了订单摘要、`REPRO_PASS`、数据库订单数和quota；命令和数字未作修改。
 
@@ -368,9 +374,9 @@ Celery默认使用8个子进程，会与Gunicorn和PostgreSQL竞争CPU。本文�
 
 ## 6. 讨论
 
-### 6.1瓶颈演化
+### 6.1 瓶颈演化
 
-综合各组实验，瓶颈的演化过程可以概括为：
+回顾整个实验过程，瓶颈并不是一开始就清楚的，而是在几组对照之后才逐渐显现。综合各组实验，瓶颈的演化过程可以概括为：
 
 ```text
 1 worker: 应用服务器串行
@@ -381,7 +387,7 @@ Celery默认使用8个子进程，会与Gunicorn和PostgreSQL竞争CPU。本文�
 
 这也解释了实验初期容易出现的误判。只增加worker，在单热点下会把更多请求堆到同一把锁上，甚至触发409；只做分区，锁虽然消失，但CPU和数据库仍然共享，吞吐不会线性增长；只调数据库参数，在锁约束下几乎没有效果。
 
-### 6.2实践启示
+### 6.2 实践启示
 
 基于上述结果，可归纳出以下实践启示：
 
@@ -391,7 +397,7 @@ Celery默认使用8个子进程，会与Gunicorn和PostgreSQL竞争CPU。本文�
 - 绑核之前应首先确认容器内有哪些进程。本次pretix容器中同时运行Gunicorn和Celery，按“app一半、DB一半”进行粗粒度绑核反而更差；
 - Celery并发要和Gunicorn、数据库一起考虑。降Celery并发能改善订单路径，但后台任务可能排队，生产上要看队列长度和任务延迟。
 
-### 6.3与已有工作的关系
+### 6.3 与已有工作的关系
 
 本文未提出新的锁算法，主要对pretix的真实订单路径进行了测量：
 
@@ -406,9 +412,9 @@ Celery默认使用8个子进程，会与Gunicorn和PostgreSQL竞争CPU。本文�
 
 ---
 
-## 7. 实验局限与有效性威胁
+## 7. 有效性威胁与实验局限
 
-本文实验存在以下局限：
+本文实验存在以下局限。回头看，有些地方如果时间允许，本可以做得更扎实：
 
 1. 订单是脚本生成的，不是生产trace；虽然用的是真实pretix API、真实配额和订单路径，但请求分布和真实用户行为还是有差距。
 2. 只有一台8 vCPU的机器，没法验证多机、分库或多实例；多热点之后CPU饱和，结论也受这台机器的上限影响。
@@ -421,14 +427,14 @@ Celery默认使用8个子进程，会与Gunicorn和PostgreSQL竞争CPU。本文�
 
 ## 8. 复现
 
-### 8.1启动
+### 8.1 启动
 
 ```powershell
 docker compose up -d
 docker compose ps
 ```
 
-### 8.2建fixture
+### 8.2 建立fixture
 
 ```powershell
 docker compose exec -T pretix pretix shell -c "exec(open('/scripts/bootstrap_pretix.py').read())"
@@ -443,7 +449,7 @@ foreach ($e in @('hot-event-2','hot-event-3','hot-event-4')) {
 }
 ```
 
-### 8.3运行实验
+### 8.3 运行实验
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run_baseline.ps1 `
@@ -453,7 +459,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run_hotspots.ps1 `
   -Hotspots "1,2,4" -ConcurrencyLevels "20,50" -Orders 200 -Reps 3
 ```
 
-### 8.4生成图表
+### 8.4 生成图表
 
 ```powershell
 python scripts/make_figures.py
@@ -461,7 +467,7 @@ python scripts/make_figures.py
 
 原始数据在 `results/`，聚合结果在 `docs/`，图表在 `report/figures/`。
 
-### 8.5数据与图表来源
+### 8.5 数据与图表来源
 
 表8：报告表/图与数据源对照。
 
@@ -484,17 +490,17 @@ python scripts/make_figures.py
 
 ## 9. 结论
 
-通过本项目，可以得出以下结论：
+通过这次课程项目，可以得出以下结论：
 
 - 1个同步worker是初始瓶颈，4个worker是这台8 vCPU机器上的拐点；
 - 单热点配额锁是第二层瓶颈，8个worker只会增加锁等待和409风险；
-- 每单大约53条SQL，锁查询占了订单API数据库时间的87% 左右；
+- 每单大约53条SQL，锁查询占了订单API数据库时间的87%左右；
 - 保守的PostgreSQL配置调优没有测出收益；
 - 粗粒度CPU绑核反而降低了吞吐；
 - Celery并发从8降到2是第二个正向改动：5次A/B中20并发提升17.6%、p95降15.4%；10次重复的最终配置相对B0是2.35×；
 - 多热点可以消除锁等待，但CPU会立刻变成新的上限，吞吐不会线性增长。
 
-后续工作可以从缩短锁内工作、将非关键逻辑移出订单事务，或在多热点基础上进行更细的CPU容量规划三个方向展开。受时间和机器限制，本文未进行代码patch和多机实验，相关限制已在第7节说明。
+这次项目最大的收获，不是记住了某个参数，而是形成了“先测量、再判断、最后验证”的习惯。后续工作可以从缩短锁内工作、将非关键逻辑移出订单事务，或在多热点基础上进行更细的CPU容量规划三个方向展开。受时间和机器限制，本文未进行代码patch和多机实验，相关限制已在第7节说明。
 
 ---
 
@@ -523,3 +529,5 @@ python scripts/make_figures.py
 7. Gunther, N. J. *Guerrilla Capacity Planning.* Springer, 2007.（USL）
 8. Kleppmann, M. *Designing Data-Intensive Applications.* O'Reilly, 2017.
 9. 华东师范大学系统优化实验室. 《软件系统优化》课程网站. <https://solelab.tech/sso>
+
+

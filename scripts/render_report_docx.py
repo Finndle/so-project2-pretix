@@ -70,9 +70,7 @@ def add_text(p, text: str, size: float = 10.5, bold: bool = False):
             set_run_font(r, size, True)
         elif s.startswith("`"):
             r = p.add_run(s[1:-1])
-            set_run_font(r, size - 0.5, bold)
-            r.font.name = "Consolas"
-            r._element.get_or_add_rPr().get_or_add_rFonts().set(qn("w:eastAsia"), BODY_FONT)
+            set_run_font(r, size, bold)
         elif s.startswith("*"):
             r = p.add_run(s[1:-1])
             set_run_font(r, size, bold)
@@ -241,6 +239,34 @@ def parse_inline_table(lines: list[str], start: int) -> tuple[list[list[str]], i
     return rows, i
 
 
+def update_footer(doc):
+    footer = doc.sections[0].footer
+    for child in list(footer._element):
+        footer._element.remove(child)
+    p = footer.add_paragraph()
+    p.style = doc.styles["Normal"]
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.space_before = Pt(0)
+    p.paragraph_format.space_after = Pt(0)
+    r1 = p.add_run()
+    fld_begin = OxmlElement("w:fldChar")
+    fld_begin.set(qn("w:fldCharType"), "begin")
+    r1._r.append(fld_begin)
+    r2 = p.add_run()
+    instr = OxmlElement("w:instrText")
+    instr.set(qn("xml:space"), "preserve")
+    instr.text = " PAGE "
+    r2._r.append(instr)
+    r3 = p.add_run()
+    fld_sep = OxmlElement("w:fldChar")
+    fld_sep.set(qn("w:fldCharType"), "separate")
+    r3._r.append(fld_sep)
+    r5 = p.add_run()
+    fld_end = OxmlElement("w:fldChar")
+    fld_end.set(qn("w:fldCharType"), "end")
+    r5._r.append(fld_end)
+
+
 def clear_body(doc):
     body = doc.element.body
     for child in list(body):
@@ -269,6 +295,7 @@ def main() -> int:
     doc = Document(TEMPLATE)
     clear_body(doc)
     update_header(doc)
+    update_footer(doc)
 
     # title + subtitle
     p = doc.add_paragraph()
@@ -392,23 +419,6 @@ def main() -> int:
             para_lines.append(nxt)
             i += 1
         add_body(doc, " ".join(para_lines))
-
-    # footer page field already exists in template; ensure if missing
-    footer = doc.sections[0].footer
-    if not footer.paragraphs or not footer.paragraphs[0].text.strip():
-        fp = footer.paragraphs[0] if footer.paragraphs else footer.add_paragraph()
-        fp.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        run = fp.add_run()
-        fld1 = OxmlElement("w:fldChar")
-        fld1.set(qn("w:fldCharType"), "begin")
-        instr = OxmlElement("w:instrText")
-        instr.set(qn("xml:space"), "preserve")
-        instr.text = " PAGE "
-        fld2 = OxmlElement("w:fldChar")
-        fld2.set(qn("w:fldCharType"), "end")
-        run._r.append(fld1)
-        run._r.append(instr)
-        run._r.append(fld2)
 
     doc.save(OUT)
     print(OUT)

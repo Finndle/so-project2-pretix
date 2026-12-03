@@ -36,7 +36,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package_deliverables
 - [x] zip 里没有 `.env`、token、`.git`、Docker volume；
 - [x] raw CSV 中只有合成邮箱，没有真实用户数据；
 - [x] 报告 PDF 能打开，图表/表格未断裂；
-- [x] `python scripts/check_package.py`：566 entries，required ok，forbidden none；
+- [x] `python scripts/check_package.py`：567 entries，required ok，forbidden none；
 - [x] clean-room 下 `scripts/reproduce.ps1 -Mode best` 输出 `REPRO_PASS`（2026-11-25）；
 - [x] 2026-12-01 最终 dry run：200/200，quota 19,800。
 
