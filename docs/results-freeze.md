@@ -17,7 +17,7 @@
 | 项 | 值 |
 |---|---|
 | 报告 | `report/report.pdf`（Word 导出，19 页，含运行截图） |
-| 报告 SHA-256 | `39F3480040BA5C96B1FF962B588CB7410F035C813DBE65E566BB4ECAE7A9E5F1` |
+| 报告 SHA-256 | `2B70C29E2BBF086D72EE6317F93B916A4845BA81EA8A653A2ACF972A96341EDA` |
 | 主 baseline | 1/2/4/8 workers × 20/50 × 5 reps |
 | 主最终配置 | 4 Gunicorn + Celery 2 × 20/50 × 10 reps |
 | 100 并发 | 5 reps |

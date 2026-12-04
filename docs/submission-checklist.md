@@ -3,7 +3,8 @@
 ## 提交物
 
 - [x] 报告封面填写姓名、学号、日期（葛逸涛 / 51290713114）
-- [ ] 如课程要求，附“独立完成声明”和“AI 使用说明”
+- [x] AI使用说明已附：报告附录B、`docs/ai-use.md`
+- [ ] 如课程要求，附“独立完成声明”
 - [ ] 邮件正文/附件按 `docs/submission-email.md` 发送
 - [x] 四个附件按 `dist/deliverables-20261130/`：report.pdf、report.docx、code.zip、raw-data.zip
 - [x] `report/report.pdf` + `report/report.docx`（最终版）
@@ -36,7 +37,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package_deliverables
 - [x] zip 里没有 `.env`、token、`.git`、Docker volume；
 - [x] raw CSV 中只有合成邮箱，没有真实用户数据；
 - [x] 报告 PDF 能打开，图表/表格未断裂；
-- [x] `python scripts/check_package.py`：567 entries，required ok，forbidden none；
+- [x] `python scripts/check_package.py`：568 entries，required ok，forbidden none；
 - [x] clean-room 下 `scripts/reproduce.ps1 -Mode best` 输出 `REPRO_PASS`（2026-11-25）；
 - [x] 2026-12-01 最终 dry run：200/200，quota 19,800。
 
@@ -59,6 +60,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package_deliverables
 
 - 12/2：最终 clean-room dry run + 最终包；
 - 12/6：报告候选复核；
-- 12/13：提前提交；
-- 12/14：确认回执并归档；
+- 12/9：提前提交；
+- 12/10：确认回执并归档；
 - 提交后打 tag：`v1.0-submit`。

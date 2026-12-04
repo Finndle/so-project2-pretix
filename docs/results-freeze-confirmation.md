@@ -13,7 +13,7 @@
 
 | 文件 | SHA-256 |
 |---|---|
-| `report/report.pdf` | `39F3480040BA5C96B1FF962B588CB7410F035C813DBE65E566BB4ECAE7A9E5F1` |
+| `report/report.pdf` | `2B70C29E2BBF086D72EE6317F93B916A4845BA81EA8A653A2ACF972A96341EDA` |
 | `results/data-manifest.json` | 以最终包内为准 |
 | 最终提交包 | 见 `dist/SHA256SUMS-20261130.txt` |
 

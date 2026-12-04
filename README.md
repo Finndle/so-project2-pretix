@@ -35,7 +35,8 @@ Results freeze: [`docs/results-freeze.md`](docs/results-freeze.md).
 Freeze confirmation: [`docs/results-freeze-confirmation.md`](docs/results-freeze-confirmation.md).  
 Submission email: [`docs/submission-email.md`](docs/submission-email.md).  
 Final deliverables: [`docs/deliverables.md`](docs/deliverables.md).  
-Final QA: [`docs/final-qa.md`](docs/final-qa.md).
+Final QA: [`docs/final-qa.md`](docs/final-qa.md).  
+AI use: [`docs/ai-use.md`](docs/ai-use.md).
 
 ## Quick start
 

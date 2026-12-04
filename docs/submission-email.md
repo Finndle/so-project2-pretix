@@ -40,13 +40,14 @@
 - report.pdf（约 0.85 MB，Word 导出）
 - report.docx（约 2.13 MB，可编辑源文件）
 - code.zip（约 0.45 MB，源码/脚本/配置/文档）
-- raw-data.zip（约 1.74 MB，原始/中间/结果数据 + manifest）
+- raw-data.zip（约 1.77 MB，原始/中间/结果数据 + manifest）
+- AI使用说明见报告附录B，也可附 `docs/ai-use.md`
 - 如文件较大，报告和代码附件 + 数据网盘链接
 
 谢谢！
 姓名：葛逸涛
 学号：51290713114
-日期：2026-12-13
+日期：2026-12-09
 ```
 
 ## 附件清单
@@ -63,4 +64,4 @@
 - [ ] zip 不含 `.env`、token、`.git`、Docker volume；
 - [ ] `reproduce.ps1 -Mode best` 在干净环境输出 `REPRO_PASS`；
 - [ ] 附件大小可发送；超限则用网盘链接；
-- [ ] 12/13 提前发送，12/14 确认回执。
+- [ ] 12/9 提前发送，12/10 确认回执。

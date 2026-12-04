@@ -2,7 +2,7 @@
 
 ## 一次从配额锁到CPU上限的排查
 
-> 课程项目报告（提交候选）· 2026-11-30  
+> 课程项目报告 · 2026-12-04  
 > 作者：葛逸涛 · 学号：51290713114  
 > 课程：软件系统优化 · 2026秋  
 > 代码与实验数据：`E:\first_year_master\system_optimize\SO-project2`
@@ -511,10 +511,20 @@ python scripts/make_figures.py
 - 完整分析：`pg_stat_statements`、`pg_locks`、容器CPU、每单SQL/DB时间分解。
 - 完整优化：请求运行时用Gunicorn 1→4；后台任务/CPU预算用Celery 8→2。
 - 完整验证：`REPRO_PASS`、200/200成功、售罄10/10 HTTP 400、零超卖、409=0；git archive + 全新volume的clean-room复现。
-- 两个层次：请求运行时 + 后台任务/CPU预算，两者都是正向；数据库配置、OS/CPU绑核、web/task拆分是负结果，报告里如实写了。
+- 两个层次：请求运行时（Gunicorn）和后台任务/CPU预算（Celery）。两者都属于软件/运行时栈，但分属请求路径和后台任务两个运行时层次；数据库配置、OS/CPU绑核、web/task拆分作为负结果如实报告。
 - 报告 + 代码 + 环境 + 数据：`report/`、`scripts/`、`docker-compose*.yml`、`config/`、`docs/environment.md`、`results/` 与 `results/data-manifest.json`。
 - 复现：`scripts/reproduce.ps1 -Mode best` 一键启动并验证；非全自动步骤和前置条件见 `docs/reproduction.md`、`docs/environment.md`。
 - 限制：单机8 vCPU；未做多机/生产集群；没有找到硬件层正向优化；严格p95 ≤ 500ms的SLO没有完全达标。
+
+---
+
+## 附录B：AI使用说明
+
+本文在实验方案讨论、脚本草稿、图表与排版、文字整理过程中使用了AI辅助工具（DeepSeek Harness，deepseek-flash模型）。具体用途包括：整理实验思路、生成部分脚本和图表代码的初稿、检查报告结构和文字表达。
+
+实验执行、数据采集和结果核对由作者完成；报告中的数字均可追溯到`results/`下的原始CSV、meta JSON以及pretix数据库中的订单和配额记录。AI工具没有直接生成或修改原始实验数据，也没有修改pretix源码。AI生成的内容均经作者检查后使用，作者对报告和代码负责。
+
+AI工具运行在本地的DeepSeek Harness Web GUI中，不需要额外的外部API服务；项目的复现过程不依赖AI环境。
 
 ---
 
