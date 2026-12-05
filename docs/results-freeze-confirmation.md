@@ -15,7 +15,7 @@
 |---|---|
 | `report/report.pdf` | `2B70C29E2BBF086D72EE6317F93B916A4845BA81EA8A653A2ACF972A96341EDA` |
 | `results/data-manifest.json` | 以最终包内为准 |
-| 最终提交包 | 见 `dist/SHA256SUMS-20261130.txt` |
+| 最终提交包 | 见 `dist/SHA256SUMS-20261209.txt` |
 
 ## 内容检查
 

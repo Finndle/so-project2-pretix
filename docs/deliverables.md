@@ -1,6 +1,6 @@
-# 最终交付物清单
+﻿# 最终交付物清单
 
-目录：`dist/deliverables-20261130/`
+目录：`dist/deliverables-20261209/`
 
 | 文件 | 内容 | 大小 |
 |---|---|---:|
@@ -20,10 +20,11 @@
 ## 重建
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package_deliverables.ps1 -Stamp 20261130
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package_deliverables.ps1 -Stamp 20261209
 ```
 
 ## 注意
 
 - 不要把 `.env`、token、`.git`、Docker volume 打进包；
 - 修改报告封面/正文后，需要重新生成 `report.pdf`、`code.zip`、`raw-data.zip` 和校验文件。
+

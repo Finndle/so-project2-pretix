@@ -36,13 +36,14 @@ db_orders=200 quota_left=19800
 
 ## 包
 
-- 主包：`dist/so-project2-submission-20261130.zip`
-- 包检查：566 entries，required ok，forbidden none；
-- 拆分交付物：`dist/deliverables-20261130/`；
-- 校验文件：`dist/SHA256SUMS-20261130.txt`、`dist/deliverables-20261130/SHA256SUMS.txt`。
+- 主包：`dist/so-project2-submission-20261209.zip`
+- 包检查：568 entries，required ok，forbidden none；
+- 拆分交付物：`dist/deliverables-20261209/`；
+- 校验文件：`dist/SHA256SUMS-20261209.txt`、`dist/deliverables-20261209/SHA256SUMS.txt`。
 
 ## 仍待作者确认
 
 1. 是否附“独立完成声明”；
 2. 是否附“AI 使用说明”；
 3. 12/13 提前邮件提交，12/14 确认回执。
+

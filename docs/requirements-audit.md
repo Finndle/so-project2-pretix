@@ -47,11 +47,12 @@
 - [x] `reproduce.ps1 -Mode best` 一键验证
 - [x] 最终 dry run（2026-12-01）：200/200，quota 19,800
 - [x] 最终 clean-room（2026-12-02）：200/200，quota 19,800
-- [x] 最终包 `dist/so-project2-submission-20261130.zip` 与拆分交付物
-- [x] 包检查：567 entries，required ok，forbidden none
+- [x] 最终包 `dist/so-project2-submission-20261209.zip` 与拆分交付物
+- [x] 包检查：568 entries，required ok，forbidden none
 
 ## 提交前剩余动作
 
 1. 决定是否附“独立完成声明”和“AI 使用说明”；
 2. 12/6 报告候选复核；
 3. 12/13 提前邮件提交，12/14 确认回执。
+
