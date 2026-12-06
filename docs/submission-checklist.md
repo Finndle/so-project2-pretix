@@ -1,10 +1,11 @@
-﻿# 最终提交清单
+# 最终提交清单
 
 ## 提交物
 
 - [x] 报告封面填写姓名、学号、日期（葛逸涛 / 51290713114）
 - [x] AI使用说明已附：报告附录B、`docs/ai-use.md`
 - [ ] 如课程要求，附“独立完成声明”
+- [x] 邮件附件 dry run：`dist/email-20261209/`（4个附件，约5.14MB，校验匹配）
 - [ ] 邮件正文/附件按 `docs/submission-email.md` 发送
 - [x] 四个附件按 `dist/deliverables-20261209/`：report.pdf、report.docx、code.zip、raw-data.zip
 - [x] `report/report.pdf` + `report/report.docx`（最终版）

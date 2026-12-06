@@ -18,7 +18,7 @@
 
 附件是本人的《软件系统优化》课程项目材料。
 
-题目：Pretix 热门开票场景的端到端性能优化——从配额锁到 CPU 上限
+题目：Pretix热门开票场景的性能优化——从配额锁到CPU上限
 
 项目简介：
 以真实开源票务系统 pretix 为对象，通过 external checkout API 构造单热点配额负载，
@@ -37,11 +37,12 @@
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/reproduce.ps1 -Mode best
 
 附件：
-- report.pdf（约 0.85 MB，Word 导出）
-- report.docx（约 2.13 MB，可编辑源文件）
-- code.zip（约 0.45 MB，源码/脚本/配置/文档）
+- report.pdf（约 0.96 MB，Word 导出）
+- report.docx（约 2.20 MB，可编辑源文件）
+- code.zip（约 0.46 MB，源码/脚本/配置/文档）
 - raw-data.zip（约 1.77 MB，原始/中间/结果数据 + manifest）
 - AI使用说明见报告附录B，也可附 `docs/ai-use.md`
+- 完整提交包：`so-project2-submission-20261209.zip`（可选）
 - 如文件较大，报告和代码附件 + 数据网盘链接
 
 谢谢！
@@ -53,8 +54,10 @@
 ## 附件清单
 
 - [ ] `report.pdf`（最终版）
+- [ ] `report.docx`（可编辑源文件）
 - [ ] `code.zip`（源码、脚本、Docker Compose、config、docs）
 - [ ] `raw-data.zip` 或网盘链接（原始 CSV/meta + `results/data-manifest.json`）
+- [ ] `docs/ai-use.md` 或报告附录B
 - [ ] 可选：GitHub 私有仓库链接
 
 ## 发送前检查
