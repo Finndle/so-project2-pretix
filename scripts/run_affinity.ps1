@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$ConcurrencyLevels = "20,50",
     [int]$Orders = 200,
     [int]$Reps = 5,
@@ -9,11 +9,11 @@ $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
 
-if (-not $env:PRETIX_TOKEN) { throw "Set PRETIX_TOKEN first (see README / .env.example)." }
+if (-not $env:PRETIX_TOKEN) { throw "Set PRETIX_TOKEN first (see README / deploy/.env.example)." }
 
 $ConcurrencyList = @($ConcurrencyLevels.Split(",") | ForEach-Object { [int]$_.Trim() })
-$baseCompose = @("-f", "docker-compose.yml")
-$pinnedCompose = @("-f", "docker-compose.yml", "-f", "docker-compose.affinity.yml")
+$baseCompose = @("--project-directory", ".", "-f", "deploy/docker-compose.yml")
+$pinnedCompose = @("--project-directory", ".", "-f", "deploy/docker-compose.yml", "-f", "deploy/docker-compose.affinity.yml")
 
 function Wait-Pretix {
     param([int]$TimeoutSec = 90)
@@ -116,3 +116,5 @@ $summary | Format-Table -AutoSize
 $summaryPath = Join-Path $repo "results/affinity-summary-$stamp.csv"
 $summary | Export-Csv -Path $summaryPath -NoTypeInformation -Encoding utf8
 Write-Host "summary: $summaryPath"
+
+

@@ -18,7 +18,7 @@ def main() -> int:
 
     missing = []
     for ref in sorted(refs):
-        if ref.endswith("/") or "*" in ref:
+        if ref.endswith("/") or "*" in ref or ("<" in ref and ">" in ref):
             continue
         if not (ROOT / ref).exists():
             missing.append(ref)

@@ -1,4 +1,4 @@
-param(
+﻿param(
     [int]$Reps = 5,
     [int]$Orders = 200,
     [int]$Concurrency = 100,
@@ -10,7 +10,7 @@ $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
 if (-not $env:PRETIX_TOKEN) { throw "Set PRETIX_TOKEN first." }
 
-$compose = @("-f", "docker-compose.yml", "-f", "docker-compose.celery2.yml")
+$compose = @("--project-directory", ".", "-f", "deploy/docker-compose.yml", "-f", "deploy/docker-compose.celery2.yml")
 $env:PRETIX_PORT = "18000"
 $env:PRETIX_WORKERS = "4"
 
@@ -83,3 +83,5 @@ $summaryPath = Join-Path $repo "results/p1-100-summary-$stamp.csv"
 $summary | Export-Csv -Path $summaryPath -NoTypeInformation -Encoding utf8
 Write-Host "raw: $out"
 Write-Host "summary: $summaryPath"
+
+

@@ -1,4 +1,4 @@
-# Day 2 (started early) — formal baseline matrix
+﻿# Day 2 (started early) — formal baseline matrix
 
 Date: 2026-11-17 afternoon
 
@@ -71,3 +71,7 @@ See [`day2-profiling.md`](day2-profiling.md) for the top-query table and interpr
 - Try PostgreSQL configuration changes (`shared_buffers`, `max_connections`, `work_mem`,
   WAL/checkpoint settings) while keeping durability on.
 - Inspect whether the critical section can be shortened without changing quota semantics.
+
+
+
+

@@ -1,4 +1,4 @@
-# CPU 绑核实验（负结果）
+﻿# CPU 绑核实验（负结果）
 
 日期：2026-11-19
 
@@ -21,7 +21,7 @@
 - 两种配置都做 30 单 warm-up
 - 中间重启容器，确保 cpuset 生效
 
-实现：`docker-compose.affinity.yml` + `scripts/run_affinity.ps1`
+实现：`deploy/docker-compose.affinity.yml` + `scripts/run_affinity.ps1`
 
 ## 结果（5 次中位数）
 
@@ -50,7 +50,7 @@ orders/s（p95 528 ms）。所以降低 Celery 并发后，绑核仍然不是正
 
 ## 产物
 
-- `docker-compose.affinity.yml`
+- `deploy/docker-compose.affinity.yml`
 - `scripts/run_affinity.ps1`
 - `results/affinity-20261119-125910.csv`
 - `results/affinity-summary-20261119-125910.csv`
@@ -59,3 +59,7 @@ orders/s（p95 528 ms）。所以降低 Celery 并发后，绑核仍然不是正
 
 如果继续做 CPU 层，应只对 **PostgreSQL** 做更细的绑核（保留 pretix 全部核），或者缩小
 Celery 并发后再绑核；但当前证据不支持把绑核作为主要优化，先不做。
+
+
+
+

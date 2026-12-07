@@ -3,6 +3,10 @@
 
 Run from the repository root:
   python scripts/make_figures.py
+
+The numeric arrays below are frozen medians from the archived result files,
+not recomputed from the newest run.  This keeps the submitted figures stable
+when the report is rebuilt; the raw CSVs remain the source of truth.
 """
 
 from pathlib import Path

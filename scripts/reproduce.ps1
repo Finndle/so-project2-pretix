@@ -1,5 +1,5 @@
 param(
-    [ValidateSet("smoke", "full", "best")]
+    [ValidateSet("smoke", "full", "best", "all")]
     [string]$Mode = "smoke",
     [int]$Orders = 20,
     [int]$Concurrency = 5
@@ -10,9 +10,9 @@ $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
 
 $script:composeArgs = if ($Mode -eq "best") {
-    @("-f", "docker-compose.yml", "-f", "docker-compose.celery2.yml")
+    @("--project-directory", ".", "-f", "deploy/docker-compose.yml", "-f", "deploy/docker-compose.celery2.yml")
 } else {
-    @("-f", "docker-compose.yml")
+    @("--project-directory", ".", "-f", "deploy/docker-compose.yml")
 }
 
 function Wait-Pretix {
@@ -69,7 +69,7 @@ if (-not $resetLine) { throw "No RESET_JSON" }
 Write-Host "reset: $resetLine"
 
 Write-Host "=== 3. order smoke ==="
-if ($Mode -eq "full" -or $Mode -eq "best") {
+if ($Mode -eq "full" -or $Mode -eq "best" -or $Mode -eq "all") {
     $Orders = 200
     $Concurrency = 20
 }
@@ -105,9 +105,43 @@ if (-not $ok) {
     exit 1
 }
 
+if ($Mode -eq "all") {
+    Write-Host "=== 5. full experiment matrix ==="
+    $steps = @(
+        @{ Name = "baseline"; Args = @("-File", "scripts/run_baseline.ps1", "-Workers", "1,2,4,8", "-ConcurrencyLevels", "20,50", "-Orders", "200", "-Reps", "5") },
+        @{ Name = "hotspots"; Args = @("-File", "scripts/run_hotspots.ps1", "-Hotspots", "1,2,4", "-ConcurrencyLevels", "20,50", "-Orders", "200", "-Reps", "3") },
+        @{ Name = "celery-ab-8"; Args = @("-File", "scripts/run_celery.ps1", "-CeleryConcurrency", "8", "-ConcurrencyLevels", "20,50", "-Orders", "200", "-Reps", "5") },
+        @{ Name = "celery-ab-2"; Args = @("-File", "scripts/run_celery.ps1", "-CeleryConcurrency", "2", "-ConcurrencyLevels", "20,50", "-Orders", "200", "-Reps", "5") },
+        @{ Name = "p1-10reps"; Args = @("-File", "scripts/run_p1_10reps.ps1", "-ConcurrencyLevels", "20,50", "-Orders", "200", "-Reps", "10", "-WarmupOrders", "30") }
+    )
+    foreach ($step in $steps) {
+        Write-Host "--- $($step.Name) ---"
+        & powershell -NoProfile -ExecutionPolicy Bypass @($step.Args)
+        if ($LASTEXITCODE -ne 0) { throw "step failed: $($step.Name)" }
+    }
+
+    Write-Host "--- summary / figures / manifest ---"
+    $p1Csv = Get-ChildItem -Path "results" -Filter "p1-10reps-*.csv" -File |
+        Where-Object { $_.Name -notlike "*summary*" } |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -First 1
+    if (-not $p1Csv) { throw "no p1-10reps CSV found" }
+    & python scripts/summarize_p1.py $p1Csv.FullName "results/p1-10reps-stats.json"
+    if ($LASTEXITCODE -ne 0) { throw "summarize_p1 failed" }
+
+    & python scripts/make_figures.py
+    if ($LASTEXITCODE -ne 0) { throw "make_figures failed" }
+    & python scripts/make_manifest.py
+    if ($LASTEXITCODE -ne 0) { throw "make_manifest failed" }
+    Write-Host "AUTOMATION_COVERAGE baseline,hotspots,celery-ab-8,celery-ab-2,p1-10reps,summary,figures,manifest"
+    Write-Host "AUTOMATION_PASS mode=all"
+}
+
 Write-Host ""
 Write-Host "REPRO_PASS"
 Write-Host "  mode=$Mode orders=$Orders concurrency=$Concurrency success=$($meta.success_201)"
 Write-Host "  p95=$($meta.latency_ms.p95) ms throughput=$($meta.throughput_orders_per_second) orders/s"
 Write-Host "  db_orders=$ordersInDb quota_left=$quotaLeft"
 Write-Host "  raw=$($meta.run_id)-smoke.csv"
+
+

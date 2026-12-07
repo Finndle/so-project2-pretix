@@ -1,152 +1,163 @@
-# SO Project 2 — pretix hot-event load lab
+# Pretix 热门开票场景的性能优化
 
-This repository is the working lab for the course project:
+这是《系统优化》课程项目的代码与实验仓库。
 
-> **Pretix 热门开票场景的性能优化：从配额锁到 CPU 上限**
+项目选了一个真实的票务系统 pretix，用它的 external checkout 下单接口模拟热门场次开票：固定一批配额，让多个用户同时抢购，观察系统吞吐、尾延迟和配额正确性会怎样变化。实验不是单独写一个压测 demo，而是把 pretix、PostgreSQL 和 Redis 放进 Docker Compose 里，走真实的订单路径。
 
-It runs a real pretix installation locally (pretix + PostgreSQL + Redis) and exercises
-the real external-checkout order API against a single hot quota.
+报告在 [`研究报告.pdf`](研究报告.pdf)。
 
-## Report
+## 这个项目做了什么
 
-- [`report/report-draft.md`](report/report-draft.md) — 报告 Markdown 源（葛逸涛，51290713114）
-- [`report/report.docx`](report/report.docx) — 课程模板 Word
-- [`report/report.pdf`](report/report.pdf) — Word 导出的 PDF
-- [`report/outline.md`](report/outline.md) — 大纲与证据矩阵
-- [`report/figures/`](report/figures/) — 自动生成的图表
+实验主要围绕三个问题展开：
 
-Render the DOCX/PDF with:
+1. 增加 Gunicorn worker 能不能一直提升吞吐；
+2. 单热点配额锁在订单请求中占多大比重；
+3. 把流量分散到多个热点之后，瓶颈会转移到哪里。
 
-```powershell
-python scripts/render_report_docx.py
-# then convert report/report.docx to report/report.pdf via Word/WPS/LibreOffice
+最终保留的配置是 4 个 Gunicorn worker、Celery 并发 2、unpinned，PostgreSQL 使用默认配置。相对 1 个 worker 的 B0，20 并发下吞吐从 13.38 提升到 31.40 orders/s，约 2.35 倍；50 并发下从 13.00 提升到 29.66 orders/s，约 2.28 倍。p95 分别下降约 56%。
+
+几个负结果也写在报告里：粗粒度 CPU 绑核反而降低了吞吐，PostgreSQL 参数调优在单热点锁限制下没有测出收益，多热点能消除锁等待但 CPU 很快成为新的上限。报告没有把这些结果包装成“优化成功”。
+
+## 目录结构
+
+```text
+report/          报告源、图表和运行截图
+scripts/         压测、实验、复现脚本
+config/          pretix 和 PostgreSQL 配置
+deploy/docker-compose*.yml
+docs/            环境、复现、实验记录和结果说明
+formal/          配额锁的简化模型检查
+results/         结果说明；原始数据在 release/raw-data.zip
+release/         原始/中间/结果数据压缩包
 ```
 
-Schedule: [`docs/revised-timeline.md`](docs/revised-timeline.md).  
-Reproduction: [`docs/reproduction.md`](docs/reproduction.md).  
-Environment: [`docs/environment.md`](docs/environment.md).  
-Final validation: [`docs/final-validation.md`](docs/final-validation.md).  
-Scope freeze: [`docs/scope-freeze.md`](docs/scope-freeze.md).  
-Code-patch evaluation: [`docs/code-patch-evaluation.md`](docs/code-patch-evaluation.md).  
-Best known config: [`docs/best-config.md`](docs/best-config.md).  
-Submission checklist: [`docs/submission-checklist.md`](docs/submission-checklist.md).  
-Requirements audit: [`docs/requirements-audit.md`](docs/requirements-audit.md).  
-Results freeze: [`docs/results-freeze.md`](docs/results-freeze.md).  
-Freeze confirmation: [`docs/results-freeze-confirmation.md`](docs/results-freeze-confirmation.md).  
-Submission email: [`docs/submission-email.md`](docs/submission-email.md).  
-Final deliverables: [`docs/deliverables.md`](docs/deliverables.md).  
-Final QA: [`docs/final-qa.md`](docs/final-qa.md).  
-AI use: [`docs/ai-use.md`](docs/ai-use.md).
+报告中的表和图都来自 `results/` 下的实验记录；原始 CSV 和 meta JSON 打包在 [`release/raw-data.zip`](release/raw-data.zip) 中，包含 `data-manifest.json`。
 
-## Quick start
+## 环境要求
 
-Requirements:
+- Windows + Docker Desktop，Linux containers；
+- 约 4 GB 磁盘空间；
+- PowerShell 5.1 或更高版本；
+- Python 3.10+，只用于压测脚本和图表。
 
-- Docker Desktop with Linux containers
-- ~4 GB free disk for images, ~2 GB RAM for the stack
-- PowerShell (Windows) or bash (WSL/Linux)
+pretix 默认映射到本机 **18000** 端口，控制台地址是 <http://localhost:18000/control/>。本机 8000 端口在 Windows 的 excluded port range 里，所以没有用默认端口。
+
+## 快速开始
+
+先启动容器：
 
 ```powershell
-docker compose up -d
-docker compose ps
+docker compose --project-directory . -f deploy/docker-compose.yml up -d
+docker compose --project-directory . -f deploy/docker-compose.yml ps
 ```
 
-The lab uses host port **18000** (`http://localhost:18000/control/`); port 8000 is in a
-Windows excluded port range on this machine. The stack ships with `PRETIX_WORKERS=4`. For the
-B0 baseline, set `$env:PRETIX_WORKERS="1"` before `docker compose up -d`.
-
-Result notes:
-
-- [`docs/day1-baseline.md`](docs/day1-baseline.md) — first baseline smoke
-- [`docs/day2-baseline.md`](docs/day2-baseline.md) — formal 5-repeat worker matrix
-- [`docs/day2-profiling.md`](docs/day2-profiling.md) — SQL/lock profiling
-- [`docs/day2-config-e3.md`](docs/day2-config-e3.md) — PostgreSQL config A/B
-- [`docs/day2-hotspots.md`](docs/day2-hotspots.md) — single vs multi hotspot + CPU
-- [`docs/day2-affinity.md`](docs/day2-affinity.md) — CPU cpuset affinity (negative result)
-- [`docs/day2-split.md`](docs/day2-split.md) — split web/taskworker + cpuset (negative result)
-- [`docs/day2-celery.md`](docs/day2-celery.md) — Celery concurrency 8 → 2 (positive result)
-
-Wait until `pretix` is healthy, then open:
-
-- Control panel: <http://localhost:18000/control/>
-- Default login (standalone image): `admin@localhost` / `admin`
-
-Create the lab fixture (organizer, event, item, quota, team token):
+等 pretix 健康后，可以直接跑一遍最佳配置的 smoke：
 
 ```powershell
-docker compose exec -T pretix pretix shell -c "exec(open('/scripts/bootstrap_pretix.py').read())"
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/reproduce.ps1 -Mode best
 ```
 
-The command prints a line starting with `BOOTSTRAP_JSON:` containing the token and IDs.
-Set them as environment variables for the smoke script:
+这个命令会自动创建 fixture、获取 token、重置 quota，然后跑 200 单、20 并发，最后检查：
+
+```text
+REPRO_PASS
+  orders=200 success=200
+  db_orders=200 quota_left=19800
+```
+
+如果只是想确认环境能不能跑通，可以用更小的 smoke：
 
 ```powershell
-$env:PRETIX_TOKEN = "<token>"
-$env:PRETIX_ORGANIZER = "solab"
-$env:PRETIX_EVENT = "hot-event"
-$env:PRETIX_ITEM_ID = "<item_id>"
-$env:PRETIX_QUOTA_ID = "<quota_id>"
-$env:ORDERS = "100"
-$env:CONCURRENCY = "10"
-python scripts/order_smoke.py
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/reproduce.ps1 `
+  -Mode smoke -Orders 20 -Concurrency 5
 ```
 
-Raw results are written to `results/<run-id>-smoke.csv`.
+## 复现完整实验
 
-## Baseline matrix
+完整实验建议先看 [`docs/reproduction.md`](docs/reproduction.md)。里面写了每一步的前置条件、环境变量和输出文件。
 
-After setting the env vars above, run:
+如果机器上 Docker 已经启动，可以用一个命令串起主要流程：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/reproduce.ps1 -Mode all
+```
+
+`-Mode all` 会依次跑：
+
+- baseline：1/2/4/8 workers，20/50 并发，5 次重复；
+- 多热点：1/2/4 个热点，20/50 并发，3 次重复；
+- Celery 单因素对照：并发 8 和 2，各 5 次；
+- B0 与最终配置的 10 次重复；
+- 汇总、图表和 manifest。
+
+完整跑一遍大约需要 50–70 分钟，具体看机器。结束后会输出 `AUTOMATION_PASS` 和 `REPRO_PASS`。
+
+需要说明的是，`make_figures.py` 里的绘图数值是冻结结果的中位数，用 `-Mode all` 重跑会重新生成同样的图，不会改变报告里的图；原始数据仍以 `results/` 下的 CSV 为准。
+
+如果不想跑整条流水线，也可以直接执行单个脚本：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run_baseline.ps1 `
   -Workers "1,2,4,8" -ConcurrencyLevels "20,50" -Orders 200 -Reps 5
-```
 
-This restarts pretix for each worker count, warms up, and writes
-`results/baseline-matrix-*.csv` plus `results/baseline-summary-*.csv`.
-
-## Single vs multiple hotspots
-
-The lab ships four events (`hot-event` … `hot-event-4`), each with its own item and quota.
-Run:
-
-```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run_hotspots.ps1 `
   -Hotspots "1,2,4" -ConcurrencyLevels "20,50" -Orders 200 -Reps 3
 ```
 
-The order smoke script also accepts a direct target mapping:
+## 手动压测
+
+如果想直接调用订单接口，可以先建 fixture：
 
 ```powershell
-$env:PRETIX_TARGETS = "hot-event:1,hot-event-2:2"
+docker compose --project-directory . -f deploy/docker-compose.yml exec -T pretix pretix shell -c "exec(open('/scripts/bootstrap_pretix.py').read())"
+```
+
+命令会输出一行 `BOOTSTRAP_JSON:`，里面有 token、event、item 和 quota 的 ID。把它们写进环境变量：
+
+```powershell
+$env:PRETIX_TOKEN = "<token>"
+$env:PRETIX_BASE_URL = "http://localhost:18000"
+$env:PRETIX_ORGANIZER = "solab"
+$env:PRETIX_EVENT = "hot-event"
+$env:PRETIX_ITEM_ID = "<item_id>"
+$env:PRETIX_QUOTA_ID = "<quota_id>"
+$env:ORDERS = "200"
+$env:CONCURRENCY = "20"
+
 python scripts/order_smoke.py
 ```
 
-## Reset between runs
+每次运行结束，原始 CSV 和 meta JSON 会写到 `results/`。重置实验数据时使用：
 
 ```powershell
-$env:QUOTA_SIZE = "100"
-docker compose exec -T pretix pretix shell -c "exec(open('/scripts/reset_pretix.py').read())"
+docker compose --project-directory . -f deploy/docker-compose.yml exec -T `
+  -e ALLOW_DESTRUCTIVE_RESET=1 -e QUOTA_SIZE=20000 pretix `
+  pretix shell -c "exec(open('/scripts/reset_pretix.py').read())"
 ```
 
-The reset script deletes orders for the lab event and resets the quota. It is for this
-isolated local lab only — never run it against a real installation.
+这个 reset 只用于本地隔离的实验环境，不要对真实 pretix 实例执行。
 
-## Layout
+## 结果与数据
 
-```text
-config/pretix.cfg            pretix configuration (PostgreSQL + Redis)
-docker-compose.yml           pretix, PostgreSQL, Redis
-scripts/bootstrap_pretix.py  create lab fixture + API token
-scripts/reset_pretix.py      delete lab orders + reset quota
-scripts/order_smoke.py       stdlib-only concurrent order smoke test
-docs/pretix-setup.md         setup notes and known gotchas
-results/                     raw benchmark output (gitignored)
-```
+- 报告：[`研究报告.pdf`](研究报告.pdf)
+- 图表：[`report/figures/`](report/figures/)
+- 运行截图：[`report/evidence/`](report/evidence/)
+- 原始/中间/结果数据：[`release/raw-data.zip`](release/raw-data.zip)
+- 数据清单：`results/data-manifest.json`
+- 环境说明：[`docs/environment.md`](docs/environment.md)
+- 复现指南：[`docs/reproduction.md`](docs/reproduction.md)
+- 最终验证：[`docs/final-validation.md`](docs/final-validation.md)
+- AI 使用说明：[`docs/ai-use.md`](docs/ai-use.md)
+- 形式化检查：[`formal/README.md`](formal/README.md)
 
-## Scope
+报告里的主要数字都可以从 `release/raw-data.zip` 中的原始 CSV 和 manifest 重新汇总。`formal/quota_lock.py` 用一个很小的配额锁模型检查了“有锁”和“无锁”两种情况的交错；结论只针对这个简化模型，不是对 pretix 源码的完整证明。
 
-- Real application: pretix (Django + PostgreSQL), not a synthetic ticket service.
-- Real path: pretix external checkout API, which checks quotas and creates orders atomically.
-- Out of scope for now: payment provider integration, email delivery, Redis optimization,
-  seat maps, vouchers, production data.
+## 说明
+
+实验只在一台 8 vCPU 的单机环境上完成，没有做多机、分库或生产集群。支付使用零价格 item 和 manual payment，没有接真实支付渠道；邮件使用 pretix 的 `send_mail=false`，不会真的发信。报告第 7 节对这些限制有更完整的说明。
+
+项目中的 AI 辅助范围、实验执行方式和数据责任写在 [`docs/ai-use.md`](docs/ai-use.md) 与报告附录 B 中。
+
+
+
+

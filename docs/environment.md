@@ -18,22 +18,23 @@
 
 | 服务 | 镜像 | 说明 |
 |---|---|---|
-| pretix | `pretix/standalone:stable`（2026.9.1） | Nginx + Gunicorn + Celery + cron |
-| db | `postgres:16-alpine` | 默认 PostgreSQL 配置 |
-| redis | `redis:7-alpine` | 缓存/队列 |
+| pretix | `pretix/standalone:stable`（实验中为2026.9.1） | Nginx + Gunicorn + Celery + cron；可用`PRETIX_IMAGE`固定版本 |
+| db | `postgres:16-alpine` | 默认 PostgreSQL 配置；可用`POSTGRES_IMAGE`覆盖 |
+| redis | `redis:7-alpine` | 缓存/队列；可用`REDIS_IMAGE`覆盖 |
 
 启动：
 
 ```powershell
 $env:PRETIX_PORT="18000"
 $env:PRETIX_WORKERS="4"
-docker compose up -d
+$env:PRETIX_IMAGE="pretix/standalone:2026.9.1"
+docker compose --project-directory . -f deploy/docker-compose.yml up -d
 ```
 
 最佳配置：
 
 ```powershell
-docker compose -f docker-compose.yml -f docker-compose.celery2.yml up -d
+docker compose --project-directory . -f deploy/docker-compose.yml -f docker-compose.celery2.yml up -d
 ```
 
 ## 关键配置
@@ -61,8 +62,7 @@ docker compose -f docker-compose.yml -f docker-compose.celery2.yml up -d
 - `scripts/run_affinity.ps1`
 - `scripts/run_celery.ps1`
 - `scripts/make_figures.py`
-- `scripts/render_report.py`
-- `scripts/package_submission.ps1`
+- `scripts/render_report_docx.py`
 
 ## 前置条件
 
@@ -71,3 +71,8 @@ docker compose -f docker-compose.yml -f docker-compose.celery2.yml up -d
 - 端口 18000 空闲；
 - 运行完整矩阵建议 8 vCPU、12 GB+ RAM；
 - 脚本是 PowerShell 5.1+；Linux 用户可按 `docs/reproduction.md` 逐步执行。
+
+
+
+
+

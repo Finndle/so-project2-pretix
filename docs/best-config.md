@@ -1,4 +1,4 @@
-# 当前最佳配置（基于 200 单 / 20–50 并发）
+﻿# 当前最佳配置（基于 200 单 / 20–50 并发）
 
 ## 配置
 
@@ -15,7 +15,7 @@
 ```powershell
 $env:PRETIX_PORT="18000"
 $env:PRETIX_WORKERS="4"
-docker compose -f docker-compose.yml -f docker-compose.celery2.yml up -d
+docker compose --project-directory . -f deploy/docker-compose.yml -f docker-compose.celery2.yml up -d
 ```
 
 ## 主要数字
@@ -32,3 +32,7 @@ docker compose -f docker-compose.yml -f docker-compose.celery2.yml up -d
 - Celery=2 可能让 webhook/通知/PDF 等后台任务排队更久；需要监控队列长度。
 - 单热点 quota 仍是锁瓶颈；多热点消除锁后 CPU 成为上限。
 - 该配置是 8 vCPU / 12.5 GB 单机 lab 的结果，不应直接外推到生产集群。
+
+
+
+

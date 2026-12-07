@@ -1,4 +1,4 @@
-# 拆分 web/taskworker + CPU 隔离（负结果）
+﻿# 拆分 web/taskworker + CPU 隔离（负结果）
 
 日期：2026-11-19
 
@@ -50,6 +50,10 @@
 
 ## 产物
 
-- `docker-compose.split.yml`
+- `deploy/docker-compose.split.yml`
 - 布局 A/B 为单次快速验证；没有进入 5 次正式表
 - 最佳配置见 `docs/best-config.md`
+
+
+
+

@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:16-alpine
+    image: "${POSTGRES_IMAGE:-postgres:16-alpine}"
     environment:
       POSTGRES_DB: pretix
       POSTGRES_USER: pretix
@@ -14,11 +14,11 @@ services:
       retries: 20
 
   redis:
-    image: redis:7-alpine
+    image: "${REDIS_IMAGE:-redis:7-alpine}"
     command: ["redis-server", "--save", "", "--appendonly", "no"]
 
   pretix:
-    image: pretix/standalone:stable
+    image: "${PRETIX_IMAGE:-pretix/standalone:stable}"
     command: ["all"]
     ports:
       - "${PRETIX_PORT:-18000}:80"

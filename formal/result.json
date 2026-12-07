@@ -1,0 +1,28 @@
+{
+  "model": "bounded quota critical-section model",
+  "quota": 3,
+  "clients": 2,
+  "safe_with_lock": {
+    "use_lock": true,
+    "states": 16,
+    "invariant_holds": true,
+    "counterexample": null
+  },
+  "unsafe_without_lock": {
+    "use_lock": false,
+    "states": 11,
+    "invariant_holds": false,
+    "counterexample": {
+      "remaining": 2,
+      "orders": 2,
+      "locked": false,
+      "pending_reads": []
+    }
+  },
+  "expected": {
+    "safe_with_lock": true,
+    "unsafe_without_lock": false
+  },
+  "violation": "remaining + orders > QUOTA (quota conservation broken; orders may still be <= QUOTA)",
+  "pass": true
+}

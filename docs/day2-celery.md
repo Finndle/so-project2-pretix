@@ -1,4 +1,4 @@
-# Celery 并发实验（正向）
+﻿# Celery 并发实验（正向）
 
 日期：2026-11-19
 
@@ -21,7 +21,7 @@ Celery 并发降到 2，可能把 CPU 让给订单路径，从而提升吞吐/�
 
 实现：
 
-- `docker-compose.celery2.yml`
+- `deploy/docker-compose.celery2.yml`
 - `config/supervisord-pretixtask.conf`
 - `scripts/run_celery.ps1`
 
@@ -65,5 +65,9 @@ CPU 时间，p95 下降。这是本项目第二个**正向**优化层：
 - `results/celery8-20261119-131059.csv`
 - `results/celery2-20261119-130849.csv`
 - `scripts/run_celery.ps1`
-- `docker-compose.celery2.yml`
+- `deploy/docker-compose.celery2.yml`
 - `config/supervisord-pretixtask.conf`
+
+
+
+

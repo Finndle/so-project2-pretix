@@ -1,10 +1,10 @@
-# Pretix热门开票场景的性能优化
+﻿# Pretix热门开票场景的性能优化
 
 ## 一次从配额锁到CPU上限的排查
 
 > 课程项目报告 · 2026-12-04  
 > 作者：葛逸涛 · 学号：51290713114  
-> 课程：软件系统优化 · 2026秋  
+> 课程：系统优化 · 2026秋  
 > 代码与实验数据：`E:\first_year_master\system_optimize\SO-project2`
 
 ---
@@ -79,7 +79,7 @@ load generator
 
 图1给出了简化路径。订单创建在一个 `transaction.atomic(durable=True)` 中完成；在检查配额之前，pretix调用 `lock_objects()` 对相关quota获取PostgreSQL advisory lock，锁一直持有到事务结束（[pretix Resource locking](https://docs.pretix.eu/dev/development/implementation/locking.html)）。如果3秒内无法获取锁，会抛出锁超时。
 
-![图1请求路径与热点配额临界区](figures/fig_architecture.png)
+![图1 请求路径与热点配额临界区](figures/fig_architecture.png)
 
 external checkout API会检查配额、座位和优惠券，并以原子方式创建订单（[pretix external checkout](https://docs.pretix.eu/dev/api/guides/custom_checkout.html)）。本文使用的就是这条真实集成路径，没有走测试专用接口。
 
@@ -89,11 +89,10 @@ external checkout API会检查配额、座位和优惠券，并以原子方式�
 
 与课程中的矩阵乘法、Redis案例相比，本文的研究对象是真实票务系统的订单路径。它不如标准benchmark那样干净，但也正因如此，才能观察到应用worker、数据库锁和CPU之间的相互影响。
 
-<div style="page-break-before: always;"></div>
 
 表1整理了相关方向的对照。不同系统、负载和硬件不能直接比较绝对值，该表主要用于说明本文实验与已有工作的关系。
 
-表1：相关工作与本实验对照。
+表1 相关工作与本实验对照
 
 | 方向 | 代表工作/文档 | 关注点 | 本文实验与结果 |
 |---|---|---|---|
@@ -111,6 +110,8 @@ external checkout API会检查配额、座位和优惠券，并以原子方式�
 ### 3.1 环境
 
 实验在Windows主机的Docker Desktop环境中完成，容器为Linux环境，具体配置如下：
+
+表2 实验环境配置
 
 | 项 | 配置 |
 |---|---|
@@ -187,7 +188,7 @@ E1/E3的结果显示瓶颈逐渐转移到CPU和后台进程，因此后续又补
 
 ### 5.1 Gunicorn worker扩展
 
-表2：Worker扩展（5次重复中位数，每次200单）。
+表3 Worker扩展（5次重复中位数，每次200单）
 
 | Workers | 并发 | 成功率 | p95 (ms) | 吞吐 (orders/s) | 吞吐范围 |
 |---:|---:|---:|---:|---:|---:|
@@ -202,17 +203,17 @@ E1/E3的结果显示瓶颈逐渐转移到CPU和后台进程，因此后续又补
 
 ![图2 Worker扩展](figures/fig_worker_scaling.png)
 
-表2表明，1到2个worker的提升最大，约从12.3增至22 orders/s；2到4仍有提升，但已开始变慢；4到8基本不涨，p95也没有明显改善。这一结果与实验初期的预期不同：通常容易认为worker越多吞吐越高，但实测显示，4个worker之后增加的主要是排队和锁等待。
+表3表明，1到2个worker的提升最大，约从12.3增至22 orders/s；2到4仍有提升，但已开始变慢；4到8基本不涨，p95也没有明显改善。这一结果与实验初期的预期不同：通常容易认为worker越多吞吐越高，但实测显示，4个worker之后增加的主要是排队和锁等待。
 
 8 workers / 20并发的一次运行里出现了4个HTTP 409，返回的是 `The server was too busy to process your request.`。这和pretix的3秒锁获取超时是对得上的。也就是说，超过拐点之后，继续加worker不只是“没收益”，还会把排队变成失败。
 
 ### 5.2 配额锁与SQL时间
 
-#### 4 vs 8 workers
+#### 5.2.1 4 vs 8 workers
 
 下面这组是单次profiling运行（每次200单、20并发、单热点），不是5次重复的中位数；`pg_stat_statements` 在每次运行前都重置了。
 
-表3：4 vs 8 workers的锁等待与吞吐。
+表4 4 vs 8 workers的锁等待与吞吐
 
 | Workers | 吞吐 | p95 (ms) | 锁查询mean (ms) | 锁查询总时间 (ms) |
 |---:|---:|---:|---:|---:|
@@ -223,7 +224,7 @@ E1/E3的结果显示瓶颈逐渐转移到CPU和后台进程，因此后续又补
 
 worker翻倍之后，平均锁等待差不多是原来的4.2倍，吞吐反而还降了一点。这和5.1的409是同一个现象：多出来的worker并没有在做有用的事，主要在等同一把锁。
 
-#### 每单SQL与DB时间
+#### 5.2.2 每单SQL与DB时间
 
 4 workers / 50并发 / 200单的一次profiling运行里：
 
@@ -231,7 +232,7 @@ worker翻倍之后，平均锁等待差不多是原来的4.2倍，吞吐反而�
 - 数据库执行时间：52.95 ms/单；
 - 其中advisory lock：46.30 ms/单，约87%。
 
-![图4每单DB时间分解](figures/fig_db_breakdown.png)
+![图4 每单DB时间分解](figures/fig_db_breakdown.png)
 
 图4中订单写入、position、payment、log等SQL的单条开销都不高，真正占时间的是等待锁。因此，优化单条SQL的收益有限，重点应放在缩短锁内工作或减少锁竞争上。
 
@@ -249,22 +250,21 @@ worker翻倍之后，平均锁等待差不多是原来的4.2倍，吞吐反而�
 
 结果（4 workers，200单，20并发）：
 
-表4：默认PostgreSQL与保守调优的对比。
+表5 默认PostgreSQL与保守调优的对比
 
 | 配置 | 吞吐中位数 | p95范围 |
 |---|---:|---:|
 | PostgreSQL默认 | 27.75 orders/s | 722–744 ms |
 | 调优后 | 27.7 orders/s | 704–800 ms |
 
-![图5配置A/B](figures/fig_config_ab.png)
+![图5 配置A/B](figures/fig_config_ab.png)
 
 未测出收益。第一次数据库重启后的运行较慢（24.5 orders/s，p95 1,584 ms），将其作为warm-up排除。该结果说明，在单热点锁限制下，缓冲区和WAL配置不是主要矛盾；实验也没有通过关闭durability来换取吞吐。这一负结果影响了后续的实验判断：不能把“调参”当成默认答案，仍需先找到真正的串行点。
 
-<div style="page-break-before: always;"></div>
 
 ### 5.4 单热点与多热点对照
 
-表5：单热点vs多热点（3次重复中位数，每次200单，4 workers）。
+表6 单热点vs多热点（3次重复中位数，每次200单，4 workers）
 
 | 热点数 | 并发 | 成功率 | p95 (ms) | 吞吐 (orders/s) |
 |---:|---:|---:|---:|---:|
@@ -275,18 +275,20 @@ worker翻倍之后，平均锁等待差不多是原来的4.2倍，吞吐反而�
 | 4 | 20 | 600/600 | 699.6 | 30.02 |
 | 4 | 50 | 600/600 | 1,633.3 | **31.00** |
 
-![图6热点数对吞吐与p95的影响](figures/fig_hotspots.png)
+![图6 热点数对吞吐与p95的影响](figures/fig_hotspots.png)
 
 这里1热点/20并发跑出了31.7 orders/s，比5.1的26.8高，主要是reset之后数据库更“热”、表也更小。所以这张表更适合看同一批实验内部的相对关系，不适合直接和5.1的绝对值比。
 
 锁等待的变化很明显。下面两次是单次profiling运行，用来看锁查询本身，不是重复中位数。也正是在这组对照之后，瓶颈判断开始从“锁”转向“CPU”。
+
+表7 单次profiling的锁等待对照
 
 | 配置 | 吞吐 | 锁查询mean |
 |---|---:|---:|
 | 1热点 / 20并发 | 29.5 orders/s | **41.68 ms** |
 | 4热点 / 50并发 | 35.5 orders/s | **0.26 ms** |
 
-![图7多热点使锁等待降低约160倍](figures/fig_hotspot_lock.png)
+![图7 多热点使锁等待降低约160倍](figures/fig_hotspot_lock.png)
 
 但多热点并没有带来线性的吞吐提升。一次4热点/50并发重复只有27.3 orders/s（p95 2,528 ms），3次中位数是31.0 orders/s，和1热点/20并发的31.7差不多。
 
@@ -296,7 +298,7 @@ worker翻倍之后，平均锁等待差不多是原来的4.2倍，吞吐反而�
 - PostgreSQL：约288–298% CPU（约3核）；
 - 合计：约6.8–7.0 / 8核。
 
-![图8多热点后的CPU上限](figures/fig_cpu.png)
+![图8 多热点后的CPU上限](figures/fig_cpu.png)
 
 4热点 + 8 workers的一次运行反而降到30.6 orders/s、p95 2,581 ms。锁已经不是问题了，但CPU和worker之间的竞争变成了新的上限。
 
@@ -304,7 +306,7 @@ worker翻倍之后，平均锁等待差不多是原来的4.2倍，吞吐反而�
 
 实验初期曾尝试将进程按核分离，具体为pretix绑CPU 0–3、PostgreSQL绑4–6、Redis绑7，4 workers，200单/次，5次重复：
 
-表6：CPU绑核与不绑核的对比。
+表8 CPU绑核与不绑核的对比
 
 | 配置 | 并发 | 成功率 | p95 (ms) | 吞吐 (orders/s) | 范围 |
 |---|---:|---:|---:|---:|---:|
@@ -317,13 +319,12 @@ worker翻倍之后，平均锁等待差不多是原来的4.2倍，吞吐反而�
 
 此外，还尝试过将web与taskworker拆分为两个容器再分别绑核（web 0–3、db 4–6、task 7），一次200单/20并发为37.5 orders/s、p95 541 ms；改为web 0–4、db 5–7后为33.4 orders/s。这两次仅作快速验证，没有做10次重复；37.5与unpinned的波动范围重叠，不能说明存在稳定收益，且部署更复杂，因此未保留。细节见 `docs/day2-split.md`。
 
-<div style="page-break-before: always;"></div>
 
 ### 5.6 Celery并发
 
 Celery默认使用8个子进程，会与Gunicorn和PostgreSQL竞争CPU。本文将Celery并发从8降至2，保持4个Gunicorn worker、unpinned，200单/次，5次重复：
 
-表7：Celery并发8 vs 2。
+表9 Celery并发8 vs 2
 
 | Celery并发 | 并发 | 成功率 | p95 (ms) | 吞吐 (orders/s) | 范围 |
 |---:|---:|---:|---:|---:|---:|
@@ -358,11 +359,10 @@ Celery默认使用8个子进程，会与Gunicorn和PostgreSQL竞争CPU。本文�
 
 图9是一次最终复现的终端输出节选。为了突出关键信息，这里只保留了订单摘要、`REPRO_PASS`、数据库订单数和quota；命令和数字未作修改。
 
-![图9实际运行输出（节选）：200/200成功、REPRO_PASS、quota剩余19,800](evidence/terminal-repro-key.png)
+![图9 实际运行输出（节选）：200/200成功、REPRO_PASS、quota剩余19,800](evidence/terminal-repro-key.png)
 
 图10是pretix后台的配额页。页面上可以直接看到`Total quota 20000`、`Paid orders 200`和`Available quota 19800`，与终端输出中的`db_orders=200`、`quota_left=19800`对得上。
 
-<div style="page-break-before: always;"></div>
 
 ![图10 pretix配额页：总量20,000、已售200、剩余19,800](evidence/pretix-quota-key.png)
 
@@ -469,19 +469,22 @@ python scripts/make_figures.py
 
 ### 8.5 数据与图表来源
 
-表8：报告表/图与数据源对照。
+表10 报告表/图与数据源对照
 
 | 表/图 | 数据源 |
 |---|---|
-| 表2、图2 | `results/baseline-summary-20261117-151112.csv`；逐次运行 `baseline-matrix-20261117-151112.csv` |
-| 表3、图3 | `docs/day2-profiling.md`；`results/` 下2026-11-17的profiling运行 |
+| 表1 | `docs/pretix-setup.md`、pretix文档；相关工作对照 |
+| 表2 | `docs/environment.md` |
+| 表3、图2 | `results/baseline-summary-20261117-151112.csv`；逐次运行 `baseline-matrix-20261117-151112.csv` |
+| 表4、图3 | `docs/day2-profiling.md`；`results/` 下2026-11-17的profiling运行 |
 | 图4 | `docs/pg-stat-statements-top.csv`；`pg_stat_statements` 聚合 |
-| 表5、图6 | `results/hotspots-summary-20261118-163810.csv` |
+| 表6、图6 | `results/hotspots-summary-20261118-163810.csv` |
+| 表7 | `docs/day2-hotspots.md`；单次profiling运行 |
 | 图7 | `docs/day2-hotspots.md`；1/4热点profiling运行 |
 | 图8 | `docker stats` 采样，见 `docs/day2-hotspots.md` |
-| 图5、表4 | `docs/day2-config-e3.md`；默认/调优各3–4次运行 |
-| 表6 | `results/affinity-summary-20261119-125910.csv`；`docs/day2-affinity.md` |
-| 表7 | `results/celery8-summary-20261119-131059.csv`、`results/celery2-summary-20261119-130849.csv`；`docs/day2-celery.md` |
+| 图5、表5 | `docs/day2-config-e3.md`；默认/调优各3–4次运行 |
+| 表8 | `results/affinity-summary-20261119-125910.csv`；`docs/day2-affinity.md` |
+| 表9 | `results/celery8-summary-20261119-131059.csv`、`results/celery2-summary-20261119-130849.csv`；`docs/day2-celery.md` |
 | 5.7–5.8验证 | `docs/final-validation.md`、`docs/p1-results.md`、`docs/cost.md`、`docs/clean-room.md`、`results/p1-10reps-stats.json`、`results/p1-100-summary-20261120-234237.csv`、`results/p1-cpu-cost.csv`；售罄 `results/20261119T053920Z-209fa0-smoke.csv`；截图 `report/evidence/terminal-repro-key.png`、`report/evidence/pretix-quota-key.png`、`report/evidence/pretix-orders-key.png` |
 
 报告中的数字均由上述CSV/Markdown记录汇总得到；图表由 `scripts/make_figures.py` 生成。
@@ -512,8 +515,9 @@ python scripts/make_figures.py
 - 完整优化：请求运行时用Gunicorn 1→4；后台任务/CPU预算用Celery 8→2。
 - 完整验证：`REPRO_PASS`、200/200成功、售罄10/10 HTTP 400、零超卖、409=0；git archive + 全新volume的clean-room复现。
 - 两个层次：请求运行时（Gunicorn）和后台任务/CPU预算（Celery）。两者都属于软件/运行时栈，但分属请求路径和后台任务两个运行时层次；数据库配置、OS/CPU绑核、web/task拆分作为负结果如实报告。
-- 报告 + 代码 + 环境 + 数据：`report/`、`scripts/`、`docker-compose*.yml`、`config/`、`docs/environment.md`、`results/` 与 `results/data-manifest.json`。
-- 复现：`scripts/reproduce.ps1 -Mode best` 一键启动并验证；非全自动步骤和前置条件见 `docs/reproduction.md`、`docs/environment.md`。
+- 报告 + 代码 + 环境 + 数据：`report/`、`scripts/`、`deploy/docker-compose*.yml`、`config/`、`docs/environment.md`、`results/` 与 `results/data-manifest.json`。
+- 复现：`scripts/reproduce.ps1 -Mode best` 一键启动并验证；`-Mode all` 可再跑完整矩阵、图表和manifest；非全自动步骤和前置条件见 `docs/reproduction.md`、`docs/environment.md`。
+- 形式化验证：对简化的配额锁模型做有界状态空间穷举，检查“配额不为负、订单数不超过配额、remaining+orders守恒”；有锁时通过，无锁时出现配额守恒被破坏的反例（remaining=2、orders=2、Q=3，orders尚未超过Q，但继续提交会超卖）。见 `formal/README.md`、`formal/result.json`。这是模型级验证，不是对pretix全部源码的证明；10次重复原始数据见 `results/p1-10reps-20261120-233157.csv` 和 `results/p1-10reps-summary-20261120-233157.csv`。
 - 限制：单机8 vCPU；未做多机/生产集群；没有找到硬件层正向优化；严格p95 ≤ 500ms的SLO没有完全达标。
 
 ---
@@ -538,6 +542,7 @@ AI工具运行在本地的DeepSeek Harness Web GUI中，不需要额外的外部
 6. Dean, J., Barroso, L. A. *The Tail at Scale.* Communications of the ACM, 2013.
 7. Gunther, N. J. *Guerrilla Capacity Planning.* Springer, 2007.（USL）
 8. Kleppmann, M. *Designing Data-Intensive Applications.* O'Reilly, 2017.
-9. 华东师范大学系统优化实验室. 《软件系统优化》课程网站. <https://solelab.tech/sso>
+9. 华东师范大学系统优化实验室. 《系统优化》课程网站. <https://solelab.tech/sso>
+
 
 

@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Workers = "1,2,4,8",
     [string]$ConcurrencyLevels = "20,50",
     [int]$Orders = 200,
@@ -13,7 +13,9 @@ $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
 
-if (-not $env:PRETIX_TOKEN) { throw "Set PRETIX_TOKEN first (see README / .env.example)." }
+if (-not $env:PRETIX_TOKEN) { throw "Set PRETIX_TOKEN first (see README / deploy/.env.example)." }
+
+$composeArgs = @("--project-directory", ".", "-f", "deploy/docker-compose.yml")
 
 function Wait-Pretix {
     param([int]$TimeoutSec = 60)
@@ -63,7 +65,7 @@ $rows = @()
 foreach ($w in $WorkerList) {
     Write-Host "=== workers=$w ==="
     $env:PRETIX_WORKERS = "$w"
-    docker compose up -d pretix | Out-Null
+    docker compose @composeArgs up -d pretix | Out-Null
     Wait-Pretix
 
     # Warm up this worker configuration once.
@@ -84,7 +86,7 @@ foreach ($w in $WorkerList) {
 
 # Restore the working default.
 $env:PRETIX_WORKERS = "4"
-docker compose up -d pretix | Out-Null
+docker compose @composeArgs up -d pretix | Out-Null
 
 Write-Host ""
 Write-Host "raw matrix: $out"
@@ -108,3 +110,5 @@ $summary | Format-Table -AutoSize
 $summaryPath = Join-Path $repo "results/baseline-summary-$stamp.csv"
 $summary | Export-Csv -Path $summaryPath -NoTypeInformation -Encoding utf8
 Write-Host "summary: $summaryPath"
+
+

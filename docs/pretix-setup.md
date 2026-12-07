@@ -1,4 +1,4 @@
-# pretix lab setup notes
+﻿# pretix lab setup notes
 
 ## Images
 
@@ -17,7 +17,7 @@ docker pull docker.1panel.live/library/postgres:16-alpine
 docker tag docker.1panel.live/library/postgres:16-alpine postgres:16-alpine
 ```
 
-Then `docker compose up -d` uses the local tags without pulling again.
+Then `docker compose --project-directory . -f deploy/docker-compose.yml up -d` uses the local tags without pulling again.
 
 The standalone image runs the pretix web process, worker, and cron in one container. It is
 appropriate for the first baseline. For the scale-out experiment we will switch to separate
@@ -78,5 +78,9 @@ zero-price item. Record which path was used — it affects the measured work.
   optimization claims; keep it at default settings.
 - The first `docker compose up` can take a while because the pretix image is large.
 - If `pretix shell -c` is unavailable in the image, use:
-  `docker compose exec -T pretix pretix shell` and paste
+  `docker compose --project-directory . -f deploy/docker-compose.yml exec -T pretix pretix shell` and paste
   `exec(open('/scripts/bootstrap_pretix.py').read())`.
+
+
+
+

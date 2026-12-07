@@ -1,4 +1,4 @@
-param(
+﻿param(
     [ValidateSet(2, 8)]
     [int]$CeleryConcurrency = 2,
     [string]$ConcurrencyLevels = "20,50",
@@ -11,12 +11,12 @@ $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
 
-if (-not $env:PRETIX_TOKEN) { throw "Set PRETIX_TOKEN first (see README / .env.example)." }
+if (-not $env:PRETIX_TOKEN) { throw "Set PRETIX_TOKEN first (see README / deploy/.env.example)." }
 
 $ConcurrencyList = @($ConcurrencyLevels.Split(",") | ForEach-Object { [int]$_.Trim() })
-$baseCompose = @("-f", "docker-compose.yml")
+$baseCompose = @("--project-directory", ".", "-f", "deploy/docker-compose.yml")
 $celeryCompose = if ($CeleryConcurrency -eq 2) {
-    @("-f", "docker-compose.yml", "-f", "docker-compose.celery2.yml")
+    @("--project-directory", ".", "-f", "deploy/docker-compose.yml", "-f", "deploy/docker-compose.celery2.yml")
 } else {
     $baseCompose
 }
@@ -110,3 +110,5 @@ $summaryPath = Join-Path $repo "results/celery$($CeleryConcurrency)-summary-$sta
 $summary | Export-Csv -Path $summaryPath -NoTypeInformation -Encoding utf8
 Write-Host "raw: $out"
 Write-Host "summary: $summaryPath"
+
+

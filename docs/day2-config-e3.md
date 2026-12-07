@@ -1,4 +1,4 @@
-# E3 quick test — conservative PostgreSQL tuning (negative result)
+﻿# E3 quick test — conservative PostgreSQL tuning (negative result)
 
 Date: 2026-11-17
 
@@ -44,3 +44,7 @@ the recommended production configuration.
 
 This is a useful negative result for the report: configuration optimization has a ceiling
 when the workload is serialized on a single hot quota.
+
+
+
+

@@ -13,7 +13,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "results" / "data-manifest.json"
-SKIP_DIRS = {".git", "dist", "__pycache__", ".venv", "node_modules"}
+SKIP_DIRS = {".git", "dist", "release", "__pycache__", ".venv", "node_modules"}
+SKIP_FILES = {".gitignore", "report/report-draft.html", "report/report-draft.pdf", "参考报告格式.docx", "templates/参考报告格式.docx"}
 
 
 def sha256(path: Path) -> str:
@@ -38,9 +39,13 @@ def main() -> int:
     for path in sorted(ROOT.rglob("*")):
         if not path.is_file():
             continue
+        if path == OUT:
+            continue
         if any(part in SKIP_DIRS for part in path.parts):
             continue
         rel = path.relative_to(ROOT).as_posix()
+        if rel in SKIP_FILES or path.name.startswith("L8"):
+            continue
         files.append({
             "path": rel,
             "bytes": path.stat().st_size,

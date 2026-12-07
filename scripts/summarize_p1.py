@@ -7,10 +7,11 @@ import csv
 import json
 import random
 import statistics
+import sys
 from pathlib import Path
 
-CSV = Path("results/p1-10reps-20261120-233157.csv")
-OUT = Path("results/p1-10reps-stats.json")
+CSV = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("results/p1-10reps-20261120-233157.csv")
+OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else Path("results/p1-10reps-stats.json")
 random.seed(42)
 
 

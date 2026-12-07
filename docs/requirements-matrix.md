@@ -1,6 +1,6 @@
-# 作业要求对照
+﻿# 作业要求对照
 
-时间线修订见 [`revised-timeline.md`](revised-timeline.md)。
+
 
 | 课程要求 | 当前落点 | 状态 |
 |---|---|---|
@@ -8,17 +8,17 @@
 | 明确业务性能指标 | 下单成功率、p95/p99、吞吐、零超卖、409 率 | 已有 |
 | 完整测量 | 1/2/4/8 workers，20/50 并发，5 reps，200 单/次 | 已有 |
 | 完整分析 | `pg_stat_statements`、`pg_locks`、SQL/order、CPU 采样 | 已有 |
-| 完整优化 | worker 数；保守 PostgreSQL 配置；多 hotspot 对照 | 已有 |
-| 完整验证 | 零超卖、售罄 400、409 计数、最终配置 REPRO_PASS | 已有 |
-| 至少两个软硬件层次 | Gunicorn 请求运行时 + Celery 后台任务/CPU 预算 | 两层正向（均为运行时软件层） |
-| 与相关工作对比 | 报告表 1 对照工作 + 本文结果 | 初稿完成 |
-| 报告 + 代码 | `report/` + `scripts/` + `docs/` | 初稿 + 验证完成 |
-| 环境与配置清单 | `docs/environment.md`、`docker-compose.yml`、`config/` | 已有 |
+| 完整优化 | Gunicorn worker数；Celery并发；保守PostgreSQL配置；多hotspot对照 | 已有 |
+| 完整验证 | 零超卖、售罄400、409计数、最终配置REPRO_PASS、clean-room | 已有 |
+| 至少两个软硬件层次 | Gunicorn请求运行时 + Celery后台任务/CPU预算 | 两层正向（均为运行时软件层，按两个运行时层次报告） |
+| 与相关工作对比 | 报告表1对照工作 + 本文结果 | 已完成 |
+| 报告 + 代码 | `report/` + `scripts/` + `docs/` + `report/evidence` | 已完成 |
+| 环境与配置清单 | `docs/environment.md`、`deploy/docker-compose.yml`、`config/` | 已有 |
 | 原始/中间/结果数据 | `results/*.csv`、`docs/pg-stat-statements-top.csv`、`results/data-manifest.json` | 已有 |
-| 一键/逐步测量脚本 | `reproduce.ps1 -Mode best`、`run_baseline.ps1`、`run_hotspots.ps1`、`run_celery.ps1` | 已有 |
-| 全自动化（加分） | 容器化 + 一键 best 复现 + manifest/package | 部分 |
-| AI 辅助（加分） | 未使用 | 未做 |
-| 形式化验证（加分） | 未做 | 未做 |
+| 一键/逐步测量脚本 | `reproduce.ps1 -Mode best`、`run_baseline.ps1`、`run_hotspots.ps1`、`run_p1_10reps.ps1` | 已有 |
+| 全自动化（加分） | `reproduce.ps1 -Mode all`覆盖baseline、hotspots、Celery A/B（8→2）、10次重复、汇总、图表、manifest；图表使用冻结中位数常量；需先启动Docker Desktop | 已做（长时运行） |
+| AI辅助（加分） | 报告附录B、`docs/ai-use.md`；AI未生成/修改原始数据 | 已使用并说明 |
+| 形式化验证（加分） | 简化配额锁模型的有界穷举，`formal/quota_lock.py`、`formal/result.json`；无锁时是“配额守恒被破坏”的反例，不是已观测到orders>QUOTA | 已做（模型级，非源码证明） |
 
 ## 关于“至少两个软硬件不同层次”
 
@@ -38,14 +38,20 @@
 
 ## 当前不足
 
-1. 只有一台 8 vCPU 机器；多热点后 CPU 饱和，无法验证更大规模。
-2. 使用零价格 item + manual payment，未接真实支付。
-3. 3–5 次重复，运行时间短；未做更长稳态测试。
-4. 代码层 patch 尚未做；目前以运行时/配置/多热点分析为主。
-5. 报告是初稿，还需要补充参考文献格式、图表编号检查和最终排版。
+1. 只有一台8 vCPU机器；多热点后CPU饱和，无法验证更大规模。
+2. 使用零价格item + manual payment，未接真实支付。
+3. 未做多机/长稳态测试，p95受冷/热缓存影响。
+4. 未做pretix源码patch；目前以运行时、配置和多热点分析为主。
+5. 形式化验证只覆盖简化的配额锁模型，不是pretix源码级证明。
 
-## 下一步优先级
+## 提交前优先级
 
-1. 报告正文：方法、基线、锁分析、配置负结果、多热点 CPU 结果。
-2. 图表：worker scaling、lock wait、SQL 分解、hotspot/CPU。
-3. 可选：代码层 patch 或 TLA+ 简化模型（时间允许再做）。
+1. 12/8最终检查报告、附件和校验值；
+2. 12/9提前发送邮件；
+3. 12/10确认回执；之后只归档，不再改实验。
+
+
+
+
+
+

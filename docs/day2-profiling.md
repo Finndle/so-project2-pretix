@@ -1,4 +1,4 @@
-# Day 2 profiling — where does the order transaction spend DB time?
+﻿# Day 2 profiling — where does the order transaction spend DB time?
 
 Date: 2026-11-17
 
@@ -91,3 +91,7 @@ The next experiments should therefore separate:
 - The timings are for one hot quota; multiple quotas/events will reduce lock contention.
 - `url=api-v1:order-list` tags only the request path; celery/webhook work is tagged
   separately and not included in the 53 calls/order figure.
+
+
+
+

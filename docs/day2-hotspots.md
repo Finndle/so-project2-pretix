@@ -1,4 +1,4 @@
-# Single hotspot vs multiple hotspots
+﻿# Single hotspot vs multiple hotspots
 
 Date: 2026-11-18
 
@@ -82,3 +82,7 @@ nodes would be needed to turn the lock removal into real throughput.
 - Round-robin across events changes the workload mix, not just the lock count.
 - CPU sampling is coarse (`docker stats`), not a full `perf` profile.
 - Four events on one PostgreSQL instance still share DB CPU, WAL, and connection capacity.
+
+
+
+

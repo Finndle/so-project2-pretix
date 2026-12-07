@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 from docx import Document
@@ -22,7 +23,9 @@ from docx.shared import Cm, Pt, RGBColor
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-TEMPLATE = ROOT / "参考报告格式.docx"
+TEMPLATE = ROOT / "templates" / "参考报告格式.docx"
+if not TEMPLATE.exists():
+    TEMPLATE = ROOT / "参考报告格式.docx"
 MD = ROOT / "report/report-draft.md"
 OUT = ROOT / "report/report.docx"
 BODY_FONT = "宋体"
@@ -134,16 +137,12 @@ def add_bullet(doc, text: str, numbered: bool = False):
     p = doc.add_paragraph()
     pf = p.paragraph_format
     pf.left_indent = Pt(21)
-    pf.first_line_indent = Pt(-10.5)
+    pf.first_line_indent = Pt(0)
     pf.space_before = Pt(0)
     pf.space_after = Pt(3)
     pf.line_spacing_rule = WD_LINE_SPACING.SINGLE
     p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-    marker = "• " if not numbered else ""
-    if numbered:
-        # caller passes "1. text" already; keep the number in text
-        pass
-    add_text(p, (marker if not numbered else "") + text)
+    add_text(p, text)
 
 
 def add_code(doc, lines: list[str]):
@@ -195,9 +194,26 @@ def add_table(doc, rows: list[list[str]], caption: str | None):
         add_caption(doc, caption)
     ncols = max(len(r) for r in rows)
     table = doc.add_table(rows=len(rows), cols=ncols)
-    table.style = "Table Grid"
+    table.style = "Normal Table"
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
     table.autofit = True
+
+    # Formal three-line table: top/bottom rules, header rule, no vertical lines.
+    tblPr = table._tbl.tblPr
+    borders = OxmlElement("w:tblBorders")
+    for edge in ("top", "bottom"):
+        el = OxmlElement(f"w:{edge}")
+        el.set(qn("w:val"), "single")
+        el.set(qn("w:sz"), "8")
+        el.set(qn("w:space"), "0")
+        el.set(qn("w:color"), "000000")
+        borders.append(el)
+    for edge in ("left", "right", "insideH", "insideV"):
+        el = OxmlElement(f"w:{edge}")
+        el.set(qn("w:val"), "nil")
+        borders.append(el)
+    tblPr.append(borders)
+
     for i, row in enumerate(rows):
         for j in range(ncols):
             cell = table.cell(i, j)
@@ -212,7 +228,15 @@ def add_table(doc, rows: list[list[str]], caption: str | None):
             for r in p.runs:
                 set_run_font(r, 9, i == 0)
             if i == 0:
-                set_cell_shading(cell, "E7E6E6")
+                tcPr = cell._tc.get_or_add_tcPr()
+                tcBorders = OxmlElement("w:tcBorders")
+                bottom = OxmlElement("w:bottom")
+                bottom.set(qn("w:val"), "single")
+                bottom.set(qn("w:sz"), "6")
+                bottom.set(qn("w:space"), "0")
+                bottom.set(qn("w:color"), "000000")
+                tcBorders.append(bottom)
+                tcPr.append(tcBorders)
     # prevent row splitting and keep the table on one page where possible
     for ridx, row in enumerate(table.rows):
         trPr = row._tr.get_or_add_trPr()
@@ -244,7 +268,11 @@ def update_footer(doc):
     for child in list(footer._element):
         footer._element.remove(child)
     p = footer.add_paragraph()
-    p.style = doc.styles["Normal"]
+    p.style = doc.styles["Footer"]
+    footer_style = doc.styles["Footer"]
+    footer_style.font.name = LATIN
+    footer_style.font.size = Pt(9)
+    footer_style._element.get_or_add_rPr().get_or_add_rFonts().set(qn("w:eastAsia"), LATIN)
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.space_before = Pt(0)
     p.paragraph_format.space_after = Pt(0)
@@ -261,6 +289,8 @@ def update_footer(doc):
     fld_sep = OxmlElement("w:fldChar")
     fld_sep.set(qn("w:fldCharType"), "separate")
     r3._r.append(fld_sep)
+    r4 = p.add_run("1")
+    set_run_font(r4, 9, False)
     r5 = p.add_run()
     fld_end = OxmlElement("w:fldChar")
     fld_end.set(qn("w:fldCharType"), "end")
@@ -315,18 +345,20 @@ def main() -> int:
     add_text(p, "葛逸涛  51290713114", 10.5)
     p = doc.add_paragraph()
     fmt_para(p, first_indent=False, before=0, after=12, align=WD_ALIGN_PARAGRAPH.CENTER)
-    add_text(p, "软件系统优化 · 2026 秋", 10.5)
+    add_text(p, "系统优化 · 2026 秋", 10.5)
 
     i = 0
     pending_caption: str | None = None
     skip_subtitle = True
     in_references = False
+    list_no = 0
 
     while i < len(lines):
         line = lines[i]
         s = line.strip()
 
         if not s:
+            list_no = 0
             i += 1
             continue
         if s.startswith("> "):
@@ -360,7 +392,6 @@ def main() -> int:
                 i += 1
                 continue
             if h == "参考文献":
-                doc.add_page_break()
                 in_references = True
             add_heading(doc, h, 1)
             i += 1
@@ -388,7 +419,7 @@ def main() -> int:
             i += 1
             continue
 
-        if re.match(r"^表\s*\d+：", s):
+        if re.match(r"^表\s*\d+\s+", s):
             pending_caption = s
             i += 1
             continue
@@ -399,11 +430,14 @@ def main() -> int:
             continue
 
         if re.match(r"^\d+\.\s+", s):
-            add_bullet(doc, s, numbered=True)
+            list_no += 1
+            item = re.sub(r"^\d+\.\s+", "", s)
+            add_bullet(doc, f"（{list_no}）{item}")
             i += 1
             continue
         if s.startswith("- "):
-            add_bullet(doc, s[2:], numbered=False)
+            list_no += 1
+            add_bullet(doc, f"（{list_no}）{s[2:]}")
             i += 1
             continue
 
@@ -420,6 +454,16 @@ def main() -> int:
             i += 1
         add_body(doc, " ".join(para_lines))
 
+    cp = doc.core_properties
+    cp.author = "葛逸涛"
+    cp.last_modified_by = "葛逸涛"
+    cp.title = "Pretix热门开票场景的性能优化"
+    cp.subject = "系统优化课程项目报告"
+    cp.comments = ""
+    cp.category = "课程项目报告"
+    cp.created = datetime(2026, 12, 7, 10, 0, 0)
+    cp.modified = datetime(2026, 12, 7, 10, 0, 0)
+
     doc.save(OUT)
     print(OUT)
     return 0
@@ -427,3 +471,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

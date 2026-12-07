@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$ConcurrencyLevels = "20,50",
     [int]$Orders = 200,
     [int]$Reps = 10,
@@ -9,11 +9,11 @@ $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
 
-if (-not $env:PRETIX_TOKEN) { throw "Set PRETIX_TOKEN first (see README / .env.example)." }
+if (-not $env:PRETIX_TOKEN) { throw "Set PRETIX_TOKEN first (see README / deploy/.env.example)." }
 
 $ConcurrencyList = @($ConcurrencyLevels.Split(",") | ForEach-Object { [int]$_.Trim() })
-$baseCompose = @("-f", "docker-compose.yml")
-$bestCompose = @("-f", "docker-compose.yml", "-f", "docker-compose.celery2.yml")
+$baseCompose = @("--project-directory", ".", "-f", "deploy/docker-compose.yml")
+$bestCompose = @("--project-directory", ".", "-f", "deploy/docker-compose.yml", "-f", "deploy/docker-compose.celery2.yml")
 $configs = @(
     [pscustomobject]@{ Name = "b0"; Workers = 1; Celery = 8; Compose = $baseCompose },
     [pscustomobject]@{ Name = "best"; Workers = 4; Celery = 2; Compose = $bestCompose }
@@ -120,3 +120,5 @@ $summary | Format-Table -AutoSize
 $summaryPath = Join-Path $repo "results/p1-10reps-summary-$stamp.csv"
 $summary | Export-Csv -Path $summaryPath -NoTypeInformation -Encoding utf8
 Write-Host "summary: $summaryPath"
+
+
