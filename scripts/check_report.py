@@ -31,7 +31,7 @@ def main() -> int:
     if "<待填写>" in text:
         warnings.append("cover still has <待填写> placeholders")
 
-    refs = re.findall(r"^\d+\. ", text[text.find("## 参考文献"):], re.M)
+    refs = re.findall(r"^\[\d+\] ", text[text.find("## 参考文献"):], re.M)
     print(f"tables: {table_numbers}")
     print(f"figures: {figure_numbers}")
     print(f"references: {len(refs)}")

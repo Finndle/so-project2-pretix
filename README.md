@@ -1,4 +1,4 @@
-# Pretix 热门开票场景的性能优化
+﻿# Pretix热门开票场景的性能优化
 
 这是《系统优化》课程项目的代码与实验仓库。
 
@@ -14,9 +14,18 @@
 2. 单热点配额锁在订单请求中占多大比重；
 3. 把流量分散到多个热点之后，瓶颈会转移到哪里。
 
-最终保留的配置是 4 个 Gunicorn worker、Celery 并发 2、unpinned，PostgreSQL 使用默认配置。相对 1 个 worker 的 B0，20 并发下吞吐从 13.38 提升到 31.40 orders/s，约 2.35 倍；50 并发下从 13.00 提升到 29.66 orders/s，约 2.28 倍。p95 分别下降约 56%。
+最终保留的配置是 4 个 Gunicorn worker、Celery 并发 2、unpinned，PostgreSQL 使用默认配置。相对 1 个 worker 的 B0，20 并发下吞吐从 13.38 提升到 31.40 req/s，约 2.35 倍；50 并发下从 13.00 提升到 29.66 req/s，约 2.28 倍。p95 分别从 1,506 ms 降到 658 ms、从 3,867 ms 降到 1,665 ms。
 
-几个负结果也写在报告里：粗粒度 CPU 绑核反而降低了吞吐，PostgreSQL 参数调优在单热点锁限制下没有测出收益，多热点能消除锁等待但 CPU 很快成为新的上限。报告没有把这些结果包装成“优化成功”。
+| 并发 | B0 请求吞吐 | final 请求吞吐 | B0 p95 | final p95 | 成功率 |
+|---:|---:|---:|---:|---:|---:|
+| 20 | 13.38 req/s | 31.40 req/s | 1,506 ms | 658 ms | 100% |
+| 50 | 13.00 req/s | 29.66 req/s | 3,867 ms | 1,665 ms | 100% |
+
+主实验的B0/final在20/50并发下各跑10轮、每轮200请求，四组各2,000/2,000成功；单次`-Mode best`验证是200/200。8-worker / 20并发组另有4个409，按请求吞吐统计并在报告里单列成功率。
+
+两项正向优化分别作用在请求路径和后台任务上：Gunicorn从1增加到4，减少单进程串行处理请求的排队；Celery从8降到2，减少后台worker与Gunicorn、PostgreSQL争CPU。前者解决请求侧并发不足，后者解决后台任务抢占CPU。
+
+几个负结果也写在报告里：粗粒度 CPU 绑核反而降低了吞吐，PostgreSQL 参数调优在单热点锁限制下没有测出收益，多热点采样中锁查询耗时大幅下降但 CPU 很快成为新的上限。报告没有把这些结果包装成“优化成功”。
 
 ## 目录结构
 
@@ -31,7 +40,9 @@ results/         结果说明；原始数据在 release/raw-data.zip
 release/         原始/中间/结果数据压缩包
 ```
 
-报告中的表和图都来自 `results/` 下的实验记录；原始 CSV 和 meta JSON 打包在 [`release/raw-data.zip`](release/raw-data.zip) 中，包含 `data-manifest.json`。
+报告中的表和图都来自 `results/` 下的实验记录；原始 CSV 和 meta JSON 打包在 [`release/raw-data.zip`](release/raw-data.zip) 中。
+
+下载 `release/raw-data.zip` 后，直接解压到仓库根目录即可，压缩包内已经包含 `results/`。包里的 `data-manifest.json` 是生成时的仓库快照，除了数据文件也记录了代码和文档条目；核对归档数据时，以 `results/` 下的文件为准即可。
 
 ## 环境要求
 
@@ -44,20 +55,13 @@ pretix 默认映射到本机 **18000** 端口，控制台地址是 <http://local
 
 ## 快速开始
 
-先启动容器：
-
-```powershell
-docker compose --project-directory . -f deploy/docker-compose.yml up -d
-docker compose --project-directory . -f deploy/docker-compose.yml ps
-```
-
-等 pretix 健康后，可以直接跑一遍最佳配置的 smoke：
+确保 Docker Desktop 已经启动，然后直接运行：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/reproduce.ps1 -Mode best
 ```
 
-这个命令会自动创建 fixture、获取 token、重置 quota，然后跑 200 单、20 并发，最后检查：
+这个命令会自行启动容器、创建 fixture、获取 token、重置 quota，然后跑 200 单、20 并发，最后检查：
 
 ```text
 REPRO_PASS
@@ -90,11 +94,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/reproduce.ps1 -Mode 
 - B0 与最终配置的 10 次重复；
 - 汇总、图表和 manifest。
 
-完整跑一遍大约需要 50–70 分钟，具体看机器。结束后会输出 `AUTOMATION_PASS` 和 `REPRO_PASS`。
+完整跑一遍大约需要 50–70 分钟，具体看机器；绘图需要安装 `matplotlib`。结束后会输出 `AUTOMATION_PASS` 和 `REPRO_PASS`。
 
 需要说明的是，`make_figures.py` 里的绘图数值是冻结结果的中位数，用 `-Mode all` 重跑会重新生成同样的图，不会改变报告里的图；原始数据仍以 `results/` 下的 CSV 为准。
 
-如果不想跑整条流水线，也可以直接执行单个脚本：
+如果不想跑整条流水线，也可以直接执行单个脚本。这些单项脚本不会自动 bootstrap，需要先按下面的“手动压测”建好 fixture 并设置 `PRETIX_TOKEN` 等变量：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run_baseline.ps1 `
@@ -149,14 +153,18 @@ docker compose --project-directory . -f deploy/docker-compose.yml exec -T `
 - 最终验证：[`docs/final-validation.md`](docs/final-validation.md)
 - AI 使用说明：[`docs/ai-use.md`](docs/ai-use.md)
 - 形式化检查：[`formal/README.md`](formal/README.md)
+- 提交时间线：[`docs/timeline.md`](docs/timeline.md)
 
 报告里的主要数字都可以从 `release/raw-data.zip` 中的原始 CSV 和 manifest 重新汇总。`formal/quota_lock.py` 用一个很小的配额锁模型检查了“有锁”和“无锁”两种情况的交错；结论只针对这个简化模型，不是对 pretix 源码的完整证明。
 
 ## 说明
 
-实验只在一台 8 vCPU 的单机环境上完成，没有做多机、分库或生产集群。支付使用零价格 item 和 manual payment，没有接真实支付渠道；邮件使用 pretix 的 `send_mail=false`，不会真的发信。报告第 7 节对这些限制有更完整的说明。
+实验只在一台 8 vCPU 的单机环境上完成，没有做多机、分库或生产集群。支付使用零价格 item 和 manual payment，没有接真实支付渠道；邮件使用 pretix 的 `send_mail=false`，不会真的发信。报告§4.4对这些限制有更完整的说明。
 
-项目中的 AI 辅助范围、实验执行方式和数据责任写在 [`docs/ai-use.md`](docs/ai-use.md) 与报告附录 B 中。
+项目中的 AI 辅助范围、实验执行方式和数据责任写在 [`docs/ai-use.md`](docs/ai-use.md) 与报告附录 A 中。
+
+
+
 
 
 

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Generate report figures from the measured CSV summaries.
 
 Run from the repository root:
@@ -95,7 +95,7 @@ save(fig, "fig_architecture.png")
 # 1. Worker scaling: throughput and p95
 fig, axes = plt.subplots(1, 2, figsize=(10, 3.6))
 for ax, values, title, ylabel in [
-    (axes[0], (tp20, tp50), "Throughput vs Gunicorn workers", "orders/s"),
+    (axes[0], (tp20, tp50), "Throughput vs Gunicorn workers", "req/s"),
     (axes[1], (p9520, p9550), "p95 vs Gunicorn workers", "p95 (ms)"),
 ]:
     ax.plot(workers, values[0], marker="o", color=BLUE, label="concurrency 20")
@@ -134,7 +134,7 @@ style_axes(axes[0])
 axes[1].bar(labels, throughput, color=colors, width=0.55)
 for i, v in enumerate(throughput):
     axes[1].text(i, v + 0.6, f"{v:.1f}/s", ha="center", fontsize=9)
-axes[1].set_ylabel("orders/s")
+axes[1].set_ylabel("req/s")
 axes[1].set_title("Throughput at 20 concurrency")
 axes[1].set_ylim(0, 30)
 style_axes(axes[1])
@@ -168,7 +168,7 @@ fig, axes = plt.subplots(1, 2, figsize=(10, 3.6))
 positions = [0, 1, 2]
 width = 0.35
 for ax, v20, v50, title, ylabel in [
-    (axes[0], hs_tp20, hs_tp50, "Throughput vs hot events", "orders/s"),
+    (axes[0], hs_tp20, hs_tp50, "Throughput vs hot events", "req/s"),
     (axes[1], hs_p9520, hs_p9550, "p95 vs hot events", "p95 (ms)"),
 ]:
     ax.bar([p - width / 2 for p in positions], v20, width, color=BLUE,
@@ -197,7 +197,7 @@ bars = ax.bar(labels, vals, color=[RED, GREEN], width=0.5)
 for bar, v in zip(bars, vals):
     ax.text(bar.get_x() + bar.get_width() / 2, v + 1.2, f"{v:.2f} ms", ha="center", fontsize=10)
 ax.set_ylabel("advisory-lock mean (ms)")
-ax.set_title("Splitting hotspots removes lock wait (~160x lower)")
+ax.set_title("Hotspot sampling: advisory-lock time")
 ax.set_ylim(0, 50)
 style_axes(ax)
 fig.tight_layout()
@@ -229,7 +229,7 @@ axes[0].bar(labels, tp, color=[BLUE, GRAY], width=0.55)
 for i, v in enumerate(tp):
     axes[0].text(i, v + 0.6, f"{v:.2f}", ha="center")
 axes[0].set_ylim(0, 32)
-axes[0].set_ylabel("orders/s")
+axes[0].set_ylabel("req/s")
 axes[0].set_title("Throughput")
 style_axes(axes[0])
 axes[1].bar(labels, p95, color=[BLUE, GRAY], width=0.55)
@@ -242,3 +242,4 @@ style_axes(axes[1])
 fig.suptitle("Conservative PostgreSQL tuning: no meaningful gain", y=1.02)
 fig.tight_layout()
 save(fig, "fig_config_ab.png")
+

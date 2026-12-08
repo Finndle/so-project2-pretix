@@ -1,4 +1,4 @@
-﻿# 作业要求对照
+# 作业要求对照
 
 
 
@@ -11,13 +11,13 @@
 | 完整优化 | Gunicorn worker数；Celery并发；保守PostgreSQL配置；多hotspot对照 | 已有 |
 | 完整验证 | 零超卖、售罄400、409计数、最终配置REPRO_PASS、clean-room | 已有 |
 | 至少两个软硬件层次 | Gunicorn请求运行时 + Celery后台任务/CPU预算 | 两层正向（均为运行时软件层，按两个运行时层次报告） |
-| 与相关工作对比 | 报告表1对照工作 + 本文结果 | 已完成 |
+| 与相关工作对比 | 报告§4.3的对照 + 参考文献[1]–[5] | 已完成 |
 | 报告 + 代码 | `report/` + `scripts/` + `docs/` + `report/evidence` | 已完成 |
 | 环境与配置清单 | `docs/environment.md`、`deploy/docker-compose.yml`、`config/` | 已有 |
 | 原始/中间/结果数据 | `results/*.csv`、`docs/pg-stat-statements-top.csv`、`results/data-manifest.json` | 已有 |
 | 一键/逐步测量脚本 | `reproduce.ps1 -Mode best`、`run_baseline.ps1`、`run_hotspots.ps1`、`run_p1_10reps.ps1` | 已有 |
 | 全自动化（加分） | `reproduce.ps1 -Mode all`覆盖baseline、hotspots、Celery A/B（8→2）、10次重复、汇总、图表、manifest；图表使用冻结中位数常量；需先启动Docker Desktop | 已做（长时运行） |
-| AI辅助（加分） | 报告附录B、`docs/ai-use.md`；AI未生成/修改原始数据 | 已使用并说明 |
+| AI辅助（加分） | 报告附录A、`docs/ai-use.md`；AI未生成/修改原始数据 | 已使用并说明 |
 | 形式化验证（加分） | 简化配额锁模型的有界穷举，`formal/quota_lock.py`、`formal/result.json`；无锁时是“配额守恒被破坏”的反例，不是已观测到orders>QUOTA | 已做（模型级，非源码证明） |
 
 ## 关于“至少两个软硬件不同层次”
@@ -46,9 +46,10 @@
 
 ## 提交前优先级
 
-1. 12/8最终检查报告、附件和校验值；
-2. 12/9提前发送邮件；
-3. 12/10确认回执；之后只归档，不再改实验。
+1. 12/8：最后检查报告、README、数据和脚本；本地与远程同步；
+2. 12/9：发送前把仓库改为 public，并用未登录浏览器确认链接可访问；
+3. 12/9：发送 GitHub 地址，不再发压缩包；
+4. 12/10：确认对方能打开并确认回执。
 
 
 

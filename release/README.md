@@ -1,7 +1,12 @@
 # Release data
 
 `raw-data.zip` contains the raw/intermediate/result CSV and JSON files plus
-`data-manifest.json`, matching the submitted `raw-data.zip`.
+`data-manifest.json`. Unzip it at the repository root; the archive already
+contains `results/`.
+
+The manifest is a snapshot of the older repository layout, so it also lists
+code/docs entries. For archive verification, use the files under `results/`;
+they are the actual benchmark data.
 
 Report and code are tracked directly in this repository:
 

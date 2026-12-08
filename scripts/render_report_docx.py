@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Render report/report-draft.md to a course-style DOCX.
 
 The layout follows 参考报告格式.docx: A4, 2.54 cm top/bottom, 3.175 cm
@@ -45,6 +45,13 @@ def set_run_font(run, size: float, bold: bool = False, east_asia: str = BODY_FON
     rfonts.set(qn("w:eastAsia"), east_asia)
     rfonts.set(qn("w:ascii"), LATIN)
     rfonts.set(qn("w:hAnsi"), LATIN)
+    for tag in ("w:autoSpaceDE", "w:autoSpaceDN"):
+        old = rpr.find(qn(tag))
+        if old is not None:
+            rpr.remove(old)
+        el = OxmlElement(tag)
+        el.set(qn("w:val"), "0")
+        rpr.append(el)
 
 
 def fmt_para(p, first_indent=True, before=0, after=7.8, align=WD_ALIGN_PARAGRAPH.JUSTIFY):
@@ -58,10 +65,10 @@ def fmt_para(p, first_indent=True, before=0, after=7.8, align=WD_ALIGN_PARAGRAPH
     p.paragraph_format.widow_control = True
 
 
-def add_text(p, text: str, size: float = 10.5, bold: bool = False):
+def add_text(p, text: str, size: float = 10.5, bold: bool = False, citations: bool = True):
     """Add inline Markdown (bold/code/links) to a paragraph."""
     # split on bold, inline code, links
-    token = re.compile(r"(\*\*.+?\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\)|\*[^*]+\*)")
+    token = re.compile(r"(\*\*.+?\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\)|\[\d+\]|\*[^*]+\*)")
     pos = 0
     for m in token.finditer(text):
         if m.start() > pos:
@@ -74,6 +81,10 @@ def add_text(p, text: str, size: float = 10.5, bold: bool = False):
         elif s.startswith("`"):
             r = p.add_run(s[1:-1])
             set_run_font(r, size, bold)
+        elif s.startswith("[") and s.endswith("]") and s[1:-1].isdigit():
+            r = p.add_run(s)
+            set_run_font(r, size, bold)
+            r.font.superscript = citations
         elif s.startswith("*"):
             r = p.add_run(s[1:-1])
             set_run_font(r, size, bold)
@@ -91,8 +102,9 @@ def add_text(p, text: str, size: float = 10.5, bold: bool = False):
 def add_reference(doc, text: str):
     p = doc.add_paragraph()
     fmt_para(p, first_indent=False, before=0, after=3, align=WD_ALIGN_PARAGRAPH.LEFT)
-    p.paragraph_format.left_indent = Pt(0)
-    add_text(p, text, 10.5)
+    p.paragraph_format.left_indent = Pt(21)
+    p.paragraph_format.first_line_indent = Pt(-21)
+    add_text(p, text, 9, citations=False)
     return p
 
 
@@ -305,6 +317,16 @@ def clear_body(doc):
         body.remove(child)
 
 
+def disable_autospace(p):
+    ppr = p._p.get_or_add_pPr()
+    for tag in ("w:autoSpaceDE", "w:autoSpaceDN"):
+        old = ppr.find(qn(tag))
+        if old is not None:
+            ppr.remove(old)
+        el = OxmlElement(tag)
+        el.set(qn("w:val"), "0")
+        ppr.append(el)
+
 def update_header(doc):
     header = doc.sections[0].header
     p = header.paragraphs[0]
@@ -312,10 +334,11 @@ def update_header(doc):
     p.paragraph_format.tab_stops.clear_all()
     p.paragraph_format.tab_stops.add_tab_stop(Cm(6.2))
     p.paragraph_format.tab_stops.add_tab_stop(Cm(11.0))
-    for text in ["姓名：葛逸涛", "\t", "学号：51290713114", "\t", "题目：Pretix 性能优化"]:
+    for text in ["姓名：葛逸涛", "\t", "学号：51290713114", "\t", "题目：Pretix​性能优化"]:
         r = p.add_run(text)
         set_run_font(r, 8.5, False)
     p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    disable_autospace(p)
 
 
 def main() -> int:
@@ -323,6 +346,16 @@ def main() -> int:
     lines = text.splitlines()
 
     doc = Document(TEMPLATE)
+    normal_style = doc.styles["Normal"]
+    normal_ppr = normal_style._element.get_or_add_pPr()
+    for tag in ("w:autoSpaceDE", "w:autoSpaceDN"):
+        old = normal_ppr.find(qn(tag))
+        if old is not None:
+            normal_ppr.remove(old)
+        el = OxmlElement(tag)
+        el.set(qn("w:val"), "0")
+        normal_ppr.append(el)
+
     clear_body(doc)
     update_header(doc)
     update_footer(doc)
@@ -330,13 +363,15 @@ def main() -> int:
     # title + subtitle
     p = doc.add_paragraph()
     fmt_para(p, first_indent=False, before=0, after=6, align=WD_ALIGN_PARAGRAPH.CENTER)
-    add_text(p, "Pretix 热门开票场景的性能优化", 20, True)
+    disable_autospace(p)
+    add_text(p, "Pretix​热门开票场景的性能优化", 20, True)
     for r in p.runs:
         set_run_font(r, 20, True, HEAD_FONT)
 
     p = doc.add_paragraph()
     fmt_para(p, first_indent=False, before=0, after=12, align=WD_ALIGN_PARAGRAPH.CENTER)
-    add_text(p, "——从配额锁到 CPU 上限", 12, False)
+    disable_autospace(p)
+    add_text(p, "——从配额锁到​CPU​上限", 12, False)
     for r in p.runs:
         set_run_font(r, 12, False, HEAD_FONT)
 
@@ -355,7 +390,7 @@ def main() -> int:
 
     while i < len(lines):
         line = lines[i]
-        s = line.strip()
+        s = line.strip().lstrip("\ufeff")
 
         if not s:
             list_no = 0
@@ -457,7 +492,7 @@ def main() -> int:
     cp = doc.core_properties
     cp.author = "葛逸涛"
     cp.last_modified_by = "葛逸涛"
-    cp.title = "Pretix热门开票场景的性能优化"
+    cp.title = "Pretix​热门开票场景的性能优化"
     cp.subject = "系统优化课程项目报告"
     cp.comments = ""
     cp.category = "课程项目报告"
@@ -471,4 +506,12 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+
+
+
+
+
+
 
