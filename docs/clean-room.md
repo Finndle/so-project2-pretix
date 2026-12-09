@@ -1,7 +1,7 @@
 ﻿# Clean-room 复现记录
 
 日期：2026-11-25  
-Commit：`091aef2`  
+快照：复现时的仓库归档（当前历史已压缩为单提交）  
 方式：`git archive` 导出到全新临时目录，Docker Compose 使用**全新的 named volumes**（没有复用原实验数据）。
 
 ## 命令
@@ -45,7 +45,7 @@ db_orders=200 quota_left=19800
 
 ## 2026-12-02 最终 clean-room
 
-Commit：`f698476`（含最终 Word/PDF 与运行截图）
+快照：复现时的仓库归档（含最终报告与运行截图）
 
 ```text
 REPRO_PASS
@@ -58,6 +58,7 @@ db_orders=200 quota_left=19800
 - 200/200 成功，quota 19,800；
 - 原始数据：`results/clean-room-20261202.csv`、`results/clean-room-20261202.meta.json`；
 - 测试后删除临时目录和 clean-room volumes。
+
 
 
 

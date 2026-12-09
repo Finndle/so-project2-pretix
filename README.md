@@ -1,10 +1,10 @@
-﻿# Pretix热门开票场景的性能优化
+# Pretix热门开票场景的性能优化
 
 这是《系统优化》课程项目的代码与实验仓库。
 
 项目选了一个真实的票务系统 pretix，用它的 external checkout 下单接口模拟热门场次开票：固定一批配额，让多个用户同时抢购，观察系统吞吐、尾延迟和配额正确性会怎样变化。实验不是单独写一个压测 demo，而是把 pretix、PostgreSQL 和 Redis 放进 Docker Compose 里，走真实的订单路径。
 
-报告在 [`研究报告.pdf`](研究报告.pdf)。
+报告在 [`51290713114 葛逸涛 Pretix热门开票场景的性能优化 研究报告.pdf`](<51290713114 葛逸涛 Pretix热门开票场景的性能优化 研究报告.pdf>)。
 
 ## 这个项目做了什么
 
@@ -58,6 +58,7 @@ pretix 默认映射到本机 **18000** 端口，控制台地址是 <http://local
 确保 Docker Desktop 已经启动，然后直接运行：
 
 ```powershell
+$env:PRETIX_IMAGE="pretix/standalone:2026.9.1"
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/reproduce.ps1 -Mode best
 ```
 
@@ -143,7 +144,7 @@ docker compose --project-directory . -f deploy/docker-compose.yml exec -T `
 
 ## 结果与数据
 
-- 报告：[`研究报告.pdf`](研究报告.pdf)
+- 报告：[`51290713114 葛逸涛 Pretix热门开票场景的性能优化 研究报告.pdf`](<51290713114 葛逸涛 Pretix热门开票场景的性能优化 研究报告.pdf>)
 - 图表：[`report/figures/`](report/figures/)
 - 运行截图：[`report/evidence/`](report/evidence/)
 - 原始/中间/结果数据：[`release/raw-data.zip`](release/raw-data.zip)
@@ -162,6 +163,9 @@ docker compose --project-directory . -f deploy/docker-compose.yml exec -T `
 实验只在一台 8 vCPU 的单机环境上完成，没有做多机、分库或生产集群。支付使用零价格 item 和 manual payment，没有接真实支付渠道；邮件使用 pretix 的 `send_mail=false`，不会真的发信。报告§4.4对这些限制有更完整的说明。
 
 项目中的 AI 辅助范围、实验执行方式和数据责任写在 [`docs/ai-use.md`](docs/ai-use.md) 与报告附录 A 中。
+
+
+
 
 
 

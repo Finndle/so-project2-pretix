@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """Render report/report-draft.md to a course-style DOCX.
 
 The layout follows 参考报告格式.docx: A4, 2.54 cm top/bottom, 3.175 cm
@@ -148,8 +148,8 @@ def add_caption(doc, text: str):
 def add_bullet(doc, text: str, numbered: bool = False):
     p = doc.add_paragraph()
     pf = p.paragraph_format
-    pf.left_indent = Pt(21)
-    pf.first_line_indent = Pt(0)
+    pf.left_indent = Pt(0)
+    pf.first_line_indent = Pt(21)
     pf.space_before = Pt(0)
     pf.space_after = Pt(3)
     pf.line_spacing_rule = WD_LINE_SPACING.SINGLE
@@ -428,6 +428,8 @@ def main() -> int:
                 continue
             if h == "参考文献":
                 in_references = True
+            else:
+                in_references = False
             add_heading(doc, h, 1)
             i += 1
             continue
@@ -506,6 +508,7 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
 
 
 

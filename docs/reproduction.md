@@ -155,7 +155,7 @@ python scripts/render_report_docx.py
 
 - `report/figures/fig_*.png`
 - Word 源（本地生成，不提交）
-- `研究报告.pdf`（最终提交版）
+- `51290713114 葛逸涛 Pretix热门开票场景的性能优化 研究报告.pdf`（最终提交版）
 
 ## 6. 停止
 
@@ -174,6 +174,8 @@ PostgreSQL 与 pretix 数据。
 - 绝对 p95 受冷/热缓存影响，比较时以相同配置的重复运行中位数为准。
 
 所有原始数据在 `results/`，聚合数据在 `docs/`。
+
+
 
 
 

@@ -34,7 +34,7 @@ docker compose --project-directory . -f deploy/docker-compose.yml up -d
 最佳配置：
 
 ```powershell
-docker compose --project-directory . -f deploy/docker-compose.yml -f docker-compose.celery2.yml up -d
+docker compose --project-directory . -f deploy/docker-compose.yml -f deploy/docker-compose.celery2.yml up -d
 ```
 
 ## 关键配置
